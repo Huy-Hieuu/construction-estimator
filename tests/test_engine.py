@@ -45,6 +45,16 @@ def test_expr_runtime_errors_are_reported_with_the_formula():
         Expr("a / b").evaluate({"a": 1, "b": 0})
     with pytest.raises(ExprError, match="too large"):
         Expr("2 ** 1000").evaluate({})
+    for src in ("(((9 ** 64) ** 64) ** 64)", "(0 - 8) ** 0.5", "'ab' * 100000000", "ceil(1e308 * 10)"):
+        with pytest.raises(ExprError):
+            Expr(src).evaluate({})
+
+
+def test_output_that_is_not_a_finite_number_is_a_run_error():
+    rs = ruleset(parameters={"k": {"value": "x", "choices": ["x"]}}, rules=[rule("q", "k")],
+                 outputs=[{"material": "m", "net": "q", "purchase": "q", "unit": "each"}])
+    with pytest.raises(RunError, match="not a finite quantity"):
+        run(rs, {})
 
 
 # --- units -----------------------------------------------------------------------------------

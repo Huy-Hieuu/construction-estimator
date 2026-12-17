@@ -83,6 +83,16 @@ def test_layout_openings_split_or_notch_pieces():
     assert above_door.notch == 0
 
 
+def test_layout_notch_area_does_not_depend_on_opening_order():
+    window = Rect(1.6, 0.2, 0.6, 0.8)  # bites into the piece
+    door = Rect(0.2, 0, 0.9, SHEET_W)  # crosses it top to bottom and splits it
+    net = SHEET_L * SHEET_W - window.area - door.area
+    for holes in ([window, door], [door, window]):
+        pieces = surface_pieces(SHEET_L, SHEET_W, holes, SHEET_L, SHEET_W)
+        assert sum(p.rect.area - p.notch for p in pieces) == pytest.approx(net)
+        assert sum(p.notch for p in pieces) == pytest.approx(window.area)
+
+
 def test_layout_offcut_reuse_saves_sheets_and_respects_min_size():
     # Ten 0.5 m wide walls: each piece is a 0.5 x 2.4384 strip of a vertical sheet.
     cell = (SHEET_W, SHEET_L)

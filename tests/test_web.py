@@ -1,5 +1,6 @@
 import csv
 import io
+import json
 
 import pytest
 from fastapi.testclient import TestClient
@@ -88,3 +89,19 @@ def test_upload_json_and_ifc_and_reject_bad_files(client):
     assert broken.status_code == 400 and "not a readable IFC" in broken.text
     empty = client.post("/projects/upload", files={"file": ("x.ifc", b"")})
     assert empty.status_code == 400 and "empty" in empty.text
+    model = json.loads((SAMPLES_DIR / "house.json").read_text())
+    model["spaces"][0]["footprint"] = [[0, 0], [1, 0], [2, 0]]  # a room with no area
+    flat = client.post("/projects/upload", files={"file": ("flat.json", json.dumps(model))})
+    assert flat.status_code == 400 and "encloses no area" in flat.text
+
+
+def test_odd_file_names_and_failing_runs_do_not_crash(client):
+    r = client.post("/projects/upload", follow_redirects=False,
+                    files={"file": ('nhà "mẫu".json', (SAMPLES_DIR / "house.json").read_bytes())})
+    pid = r.headers["location"].rsplit("/", 1)[1]
+    download = client.get(f"/p/{pid}/model.json")
+    assert download.status_code == 200 and download.json()["name"] == "Sample house"
+    client.post(f"/p/{pid}/rules", data={"drywall.screws_per_sheet": "1e308"})
+    for page in ("estimate", "estimate.csv"):
+        failed = client.get(f"/p/{pid}/{page}")
+        assert failed.status_code == 400 and "could not run" in failed.text

@@ -53,6 +53,43 @@ def test_wall_without_axis_is_reported_and_skipped(tmp_path):
     assert any(i.severity == "error" and i.element == wall.GlobalId and "Axis" in i.message for i in b.issues)
 
 
+def test_bent_axis_unhosted_door_and_zero_thickness_wall_are_reported_not_misread(tmp_path):
+    import ifcopenshell.api.feature
+    import ifcopenshell.api.geometry
+    import ifcopenshell.api.root
+    import ifcopenshell.util.representation as rep
+
+    f = build_house()
+    walls = {w.Name: w for w in f.by_type("IfcWall")}
+    # Wall E gets an L-shaped axis: it must be skipped, not read as one straight diagonal wall.
+    axis = next(r for r in walls["Wall E"].Representation.Representations if r.RepresentationIdentifier == "Axis")
+    axis.Items[0].Points.CoordList = ((0.0, 0.0), (5000.0, 0.0), (5000.0, 3000.0))  # IfcIndexedPolyCurve in mm
+    # The front door no longer fills its opening: the hole stays, the door must be reported.
+    door = next(d for d in f.by_type("IfcDoor") if d.Name == "Front door")
+    ifcopenshell.api.feature.remove_filling(f, element=door)
+    # A wall whose thickness rounds to zero must become an issue, not crash the upload.
+    body = rep.get_context(f, "Model", "Body", "MODEL_VIEW")
+    thin = ifcopenshell.api.root.create_entity(f, ifc_class="IfcWall", name="Foil")
+    ifcopenshell.api.geometry.assign_representation(f, product=thin, representation=ifcopenshell.api.geometry.
+                                                    add_wall_representation(f, context=body, length=1,
+                                                                            height=2, thickness=0.00003))
+    ifcopenshell.api.geometry.assign_representation(f, product=thin, representation=ifcopenshell.api.geometry.
+                                                    add_axis_representation(f, context=axis.ContextOfItems,
+                                                                            axis=[(0.0, 0.0), (1.0, 0.0)]))
+    ifcopenshell.api.geometry.edit_object_placement(f, product=thin)
+    path = tmp_path / "messy.ifc"
+    f.write(str(path))
+
+    b = load_model(path)
+    names = {w.name for w in b.walls}
+    assert "Wall E" not in names and "Foil" not in names and len(names) == len(WALLS) - 1
+    by_element = {i.element: i.message for i in b.issues}
+    assert "Axis" in by_element[walls["Wall E"].GlobalId]
+    assert "unusable dimensions" in by_element[thin.GlobalId]
+    assert "does not fill an opening" in by_element[door.GlobalId]
+    assert any(o.kind == "opening" for o in b.openings)  # the empty hole is still deducted
+
+
 @pytest.mark.parametrize("name, content, message", [
     ("broken.ifc", b"this is not STEP", "not a readable IFC"),
     ("model.json", b'{"name": "x"}', "not a valid building JSON"),

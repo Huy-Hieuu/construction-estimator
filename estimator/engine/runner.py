@@ -183,6 +183,11 @@ def run(rs: RuleSet, inputs: dict[str, list[Item]], overrides: dict[str, Any] | 
                                                 list_refs, included)
     values.update(plugin_values)
 
+    for o in rs.outputs:
+        for ref in (o.net, o.purchase):
+            v = values[ref]
+            if isinstance(v, bool) or not isinstance(v, int | float) or v != v or abs(v) == float("inf"):
+                raise RunError(f"{rs.id}: output '{o.material}' rule '{ref}' gave {v!r}, not a finite quantity")
     outputs = [OutputQty(material=o.material, label=o.label or o.material, net=float(values[o.net]),
                          purchase=float(values[o.purchase]), unit=o.unit, net_key=o.net,
                          purchase_key=o.purchase) for o in rs.outputs]

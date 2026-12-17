@@ -57,10 +57,11 @@ def surface_pieces(width: float, height: float, holes: list[Rect], cell_w: float
     pieces = []
     for x, w in _steps(width, cell_w):
         for y, h in _steps(height, cell_h):
-            parts = [Piece(surface, Rect(x, y, w, h))]
+            parts = [Rect(x, y, w, h)]
             for hole in holes:
                 parts = [q for p in parts for q in _cut(p, hole)]
-            pieces += parts
+            # What is left of a hole inside a kept piece is cut out of it on site: notch waste.
+            pieces += [Piece(surface, r, sum(_overlap(r, hole) for hole in holes)) for r in parts]
     return pieces
 
 
@@ -73,12 +74,18 @@ def _steps(total: float, size: float) -> list[tuple[float, float]]:
     return out
 
 
-def _cut(p: Piece, hole: Rect) -> list[Piece]:
-    r = p.rect
+def _overlap(a: Rect, b: Rect) -> float:
+    w = min(a.x + a.w, b.x + b.w) - max(a.x, b.x)
+    h = min(a.y + a.h, b.y + b.h) - max(a.y, b.y)
+    return w * h if w > EPS and h > EPS else 0.0
+
+
+def _cut(r: Rect, hole: Rect) -> list[Rect]:
+    """Split a piece around an opening that crosses it; keep it whole if the opening only bites into it."""
     x0, x1 = max(r.x, hole.x), min(r.x + r.w, hole.x + hole.w)
     y0, y1 = max(r.y, hole.y), min(r.y + r.h, hole.y + hole.h)
     if x1 - x0 <= EPS or y1 - y0 <= EPS:
-        return [p]
+        return [r]
     spans_w = x0 <= r.x + EPS and x1 >= r.x + r.w - EPS
     spans_h = y0 <= r.y + EPS and y1 >= r.y + r.h - EPS
     if spans_w and spans_h:
@@ -88,8 +95,8 @@ def _cut(p: Piece, hole: Rect) -> list[Piece]:
     elif spans_h:
         parts = [Rect(r.x, r.y, x0 - r.x, r.h), Rect(x1, r.y, r.x + r.w - x1, r.h)]
     else:
-        return [Piece(p.surface, r, p.notch + (x1 - x0) * (y1 - y0))]
-    return [Piece(p.surface, q, p.notch) for q in parts if q.w > EPS and q.h > EPS]
+        return [r]
+    return [q for q in parts if q.w > EPS and q.h > EPS]
 
 
 def pack(pieces: list[Piece], stock: list[tuple[float, float]], min_offcut: float, reuse: bool) -> dict:

@@ -8,7 +8,7 @@ import pytest
 from estimator.adapters import load_model
 from estimator.estimate import SAMPLES_DIR, estimate, load_default_pricebook, load_rulesets
 from estimator.sample_ifc import HEIGHT, OPENINGS, SPACES
-from estimator.surfaces import polygon_area
+from estimator.geometry import polygon_area
 
 
 def perimeter(pts):

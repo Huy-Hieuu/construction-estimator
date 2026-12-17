@@ -60,6 +60,7 @@ CI runs lint and tests on every pull request.
 estimator/
   model.py            normalized building model (Pydantic)
   adapters/           file readers -> Building (ifc.py on IfcOpenShell, JSON)
+  geometry.py         2D polygon helpers
   surfaces.py         wall faces per room, ceilings (what trades estimate)
   engine/             trade-agnostic rule engine: rule sets, safe formulas, units, runner + trace
   trades/             trade plug-in steps (drywall sheet layout)

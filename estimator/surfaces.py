@@ -13,7 +13,8 @@ from typing import Literal
 
 from pydantic import BaseModel
 
-from estimator.model import Building, Issue, Point2, Space, Wall
+from estimator.geometry import Point2, drop_collinear, edges, polygon_area
+from estimator.model import Building, Issue, Space, Wall
 
 TOL = 0.02  # metres; how far a room edge may sit from a wall face and still bound it
 
@@ -99,7 +100,7 @@ def _wall_faces(b: Building, wall: Wall, gap_ok: float, issues: list[Issue]) -> 
     for side, offset in (("left", wall.thickness / 2), ("right", -wall.thickness / 2)):
         found: dict[str, list[tuple[float, float]]] = {}
         for space in b.spaces:
-            for a, c in _edges(space.footprint):
+            for a, c in edges(space.footprint):
                 da = (a[0] - px) * n[0] + (a[1] - py) * n[1]
                 dc = (c[0] - px) * n[0] + (c[1] - py) * n[1]
                 if abs(da - offset) > TOL or abs(dc - offset) > TOL:
@@ -156,16 +157,16 @@ def _face(wall: Wall, side: str, space: Space | None, space_id: str | None, lo: 
 
 def _ceiling(s: Space) -> Ceiling:
     pts = drop_collinear(s.footprint)
-    edges = list(_edges(pts))
-    lengths = [math.dist(a, c) for a, c in edges]
+    sides = list(edges(pts))
+    lengths = [math.dist(a, c) for a, c in sides]
     rectangular = len(pts) == 4 and all(
         abs(_dot(_sub(c1, a1), _sub(c2, a2))) < TOL * max(lengths)
-        for (a1, c1), (a2, c2) in zip(edges, edges[1:] + edges[:1], strict=True))
+        for (a1, c1), (a2, c2) in zip(sides, sides[1:] + sides[:1], strict=True))
     if rectangular:
         width, length = sorted(lengths[:2])
     else:
         # Bounding rectangle aligned with the longest edge; the layout plug-in flags this.
-        a, c = edges[lengths.index(max(lengths))]
+        a, c = sides[lengths.index(max(lengths))]
         ux, uy = _unit(_sub(c, a))
         along = [p[0] * ux + p[1] * uy for p in pts]
         across = [-p[0] * uy + p[1] * ux for p in pts]
@@ -173,24 +174,6 @@ def _ceiling(s: Space) -> Ceiling:
     return Ceiling(id=f"{s.id}/ceiling", label=f"{s.name} ceiling", space_id=s.id,
                    area=polygon_area(pts), width=width, length=length,
                    rectangular=rectangular, source_ids=[s.source_id])
-
-
-def polygon_area(pts: list[Point2]) -> float:
-    return abs(sum(a[0] * c[1] - c[0] * a[1] for a, c in _edges(pts))) / 2
-
-
-def _edges(pts: list[Point2]):
-    return zip(pts, pts[1:] + pts[:1], strict=True)
-
-
-def drop_collinear(pts: list[Point2]) -> list[Point2]:
-    out = []
-    for i, p in enumerate(pts):
-        prev, nxt = pts[i - 1], pts[(i + 1) % len(pts)]
-        cross = (p[0] - prev[0]) * (nxt[1] - p[1]) - (p[1] - prev[1]) * (nxt[0] - p[0])
-        if abs(cross) > 1e-9:
-            out.append(p)
-    return out
 
 
 def _merge(intervals: list[tuple[float, float]]) -> list[tuple[float, float]]:

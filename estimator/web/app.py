@@ -166,8 +166,10 @@ def model_page(request: Request, pid: str):
 @app.get("/p/{pid}/model.json")
 def model_json(pid: str):
     p = project(pid)
+    # Header values must be latin-1 and quote-free; uploaded names may be anything.
+    stem = re.sub(r"[^A-Za-z0-9._-]+", "_", Path(p.filename).stem) or "model"
     return Response(p.building.model_dump_json(indent=2), media_type="application/json",
-                    headers={"Content-Disposition": f'attachment; filename="{Path(p.filename).stem}.json"'})
+                    headers={"Content-Disposition": f'attachment; filename="{stem}.json"'})
 
 
 @app.get("/p/{pid}/rules", response_class=HTMLResponse)
@@ -240,9 +242,11 @@ def estimate_page(request: Request, pid: str):
 
 
 @app.get("/p/{pid}/estimate.csv")
-def estimate_csv(pid: str):
+def estimate_csv(request: Request, pid: str):
     p = project(pid)
-    e = p.run()
+    e = run_or_error(request, p)
+    if isinstance(e, HTMLResponse):
+        return e
     buf = io.StringIO()
     w = csv.writer(buf)
     w.writerow(["trade", "rule set version", "material", "description", "calculated quantity",

@@ -87,13 +87,19 @@ class Expr:
                 return env[name]
             case ast.Attribute(value=ast.Name(id=base), attr=attr):
                 return env[f"{base}.{attr}"]
-            case ast.BinOp(op=ast.Pow(), left=left, right=right):
-                exp = self._eval(right, env)
-                if abs(exp) > _MAX_POWER:
-                    raise ExprError(f"'{self.source}': exponent {exp} too large")
-                return self._eval(left, env) ** exp
             case ast.BinOp(op=op, left=left, right=right):
-                return _BIN[type(op)](self._eval(left, env), self._eval(right, env))
+                a, b = self._eval(left, env), self._eval(right, env)
+                # Arithmetic is on numbers only: no string repetition, no huge integer powers.
+                if not all(isinstance(v, int | float) for v in (a, b)):
+                    raise ExprError(f"'{self.source}': arithmetic on a non-number")
+                if isinstance(op, ast.Pow):
+                    if abs(b) > _MAX_POWER:
+                        raise ExprError(f"'{self.source}': exponent {b} too large")
+                    result = float(a) ** b
+                    if isinstance(result, complex):
+                        raise ExprError(f"'{self.source}': power of a negative number has no real value")
+                    return result
+                return _BIN[type(op)](a, b)
             case ast.UnaryOp(op=op, operand=operand):
                 return _UNARY[type(op)](self._eval(operand, env))
             case ast.BoolOp(op=ast.And(), values=values):

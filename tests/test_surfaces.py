@@ -43,6 +43,15 @@ def test_shared_wall_splits_per_room_and_openings_show_on_both_sides():
     assert s.issues == []
 
 
+def test_closing_point_is_tolerated_and_degenerate_rooms_are_rejected():
+    ring = Space(id="R", source_id="r", name="R", footprint=[(0, 0), (4, 0), (4, 3), (0, 3), (0, 0)], base_z=0,
+                 height=2.5)
+    (c,) = derive_surfaces(Building(name="x", source="t", spaces=[ring])).ceilings
+    assert (c.area, c.rectangular) == (pytest.approx(12), True)
+    with pytest.raises(ValueError, match="encloses no area"):
+        Space(id="F", source_id="f", name="F", footprint=[(0, 0), (1, 0), (2, 0)], base_z=0, height=2)
+
+
 def test_unbounded_face_part_and_roomless_space_are_reported():
     room = Space(id="A", source_id="a", name="A", footprint=[(0, 0), (2, 0), (2, 2), (0, 2)], base_z=0, height=2.5)
     wall = Wall(id="w", source_id="w", name="w", start=(0, -0.1), end=(5, -0.1), thickness=0.2, base_z=0, height=2.5)

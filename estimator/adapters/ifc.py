@@ -22,10 +22,11 @@ import ifcopenshell.util.representation
 import ifcopenshell.util.shape
 import ifcopenshell.util.unit
 import numpy as np
+from pydantic import ValidationError
 
 from estimator.adapters import AdapterError
+from estimator.geometry import drop_collinear
 from estimator.model import Building, Issue, Level, Opening, Space, Wall
-from estimator.surfaces import drop_collinear
 
 _SETTINGS = ifcopenshell.geom.settings()
 _SETTINGS.set("use-world-coords", True)
@@ -43,11 +44,17 @@ def read(path: Path) -> Building:
               for s in f.by_type("IfcBuildingStorey")]
     walls, openings = [], []
     for w in f.by_type("IfcWall"):
-        wall = _wall(w, scale, issues)
+        wall = _checked(w, issues, _wall, w, scale, issues)
         if wall:
             walls.append(wall)
             openings += _openings(w, wall, issues)
-    spaces = [s for s in (_space(e, issues) for e in f.by_type("IfcSpace")) if s]
+    spaces = [s for s in (_checked(e, issues, _space, e, issues) for e in f.by_type("IfcSpace")) if s]
+    hosted = {o.source_id for o in openings}
+    for e in [*f.by_type("IfcDoor"), *f.by_type("IfcWindow")]:
+        if e.GlobalId not in hosted:
+            issues.append(Issue(severity="warning", element=e.GlobalId,
+                                message=f"{e.is_a()} '{e.Name}' does not fill an opening in a readable wall; "
+                                        "it is not deducted from any surface"))
 
     ignored = Counter(e.is_a() for e in f.by_type("IfcElement")
                       if not any(e.is_a(t) for t in _USED) and not e.is_a("IfcFeatureElement"))
@@ -58,8 +65,22 @@ def read(path: Path) -> Building:
                                                        "wall faces are interior"))
     projects = f.by_type("IfcProject")
     name = (projects[0].Name if projects else None) or path.stem
-    return Building(name=name, source=f"ifc:{path.name}", levels=levels, spaces=spaces, walls=walls,
-                    openings=openings, issues=issues)
+    try:
+        return Building(name=name, source=f"ifc:{path.name}", levels=levels, spaces=spaces, walls=walls,
+                        openings=openings, issues=issues)
+    except ValidationError as e:  # e.g. duplicate GlobalIds in a corrupt file
+        raise AdapterError(f"{path.name}: inconsistent model: {e.errors()[0]['msg']}") from None
+
+
+def _checked(element, issues: list[Issue], build, *args):
+    """Build one normalized element; values the model rejects (e.g. zero thickness) become an issue."""
+    try:
+        return build(*args)
+    except ValidationError as e:
+        issues.append(Issue(severity="error", element=element.GlobalId,
+                            message=f"{element.is_a()} '{element.Name}': unusable dimensions "
+                                    f"({e.errors()[0]['msg']}); skipped"))
+        return None
 
 
 def _verts(element, issues: list[Issue]) -> tuple[np.ndarray, np.ndarray] | None:
@@ -86,16 +107,21 @@ def _axis(w, scale: float) -> tuple[np.ndarray, np.ndarray] | None:
     curve = rep.Items[0]
     if curve.is_a("IfcPolyline"):
         pts = [p.Coordinates for p in curve.Points]
-    elif curve.is_a("IfcIndexedPolyCurve"):
+    elif curve.is_a("IfcIndexedPolyCurve") and not any(s.is_a("IfcArcIndex") for s in curve.Segments or []):
         pts = list(curve.Points.CoordList)
     else:
         return None
-    m = ifcopenshell.util.placement.get_local_placement(w.ObjectPlacement)
-    a, b = ((m @ np.array([p[0], p[1], 0.0, 1.0]))[:2] * scale for p in (pts[0], pts[-1]))
-    d = b - a
+    pts = np.array([p[:2] for p in pts], float)
+    d = pts[-1] - pts[0]
     if np.linalg.norm(d) == 0:
         return None
-    return a, d / np.linalg.norm(d)
+    # Straight only: every axis point must lie on the line from the first to the last (bent walls are skipped).
+    off = np.abs((pts[:, 0] - pts[0, 0]) * d[1] - (pts[:, 1] - pts[0, 1]) * d[0]) / np.linalg.norm(d)
+    if off.max() * scale > 0.001:
+        return None
+    m = ifcopenshell.util.placement.get_local_placement(w.ObjectPlacement)
+    a, b = ((m @ np.array([p[0], p[1], 0.0, 1.0]))[:2] * scale for p in (pts[0], pts[-1]))
+    return a, (b - a) / np.linalg.norm(b - a)
 
 
 def _wall(w, scale: float, issues: list[Issue]) -> Wall | None:
@@ -139,15 +165,21 @@ def _openings(w, wall: Wall, issues: list[Issue]) -> list[Opening]:
             issues.append(Issue(severity="warning", element=op.GlobalId,
                                 message=f"opening '{op.Name}' does not intersect wall '{wall.name}'; ignored"))
             continue
-        fillings = [r.RelatedBuildingElement for r in op.HasFillings]
-        filler = fillings[0] if fillings else None
-        kind = "door" if filler and filler.is_a("IfcDoor") else "window" if filler and filler.is_a(
-            "IfcWindow") else "opening"
-        src = filler or op
-        out.append(Opening(id=src.GlobalId, source_id=src.GlobalId, kind=kind, wall_id=wall.id,
-                           offset=round(lo, 4), width=round(hi - lo, 4),
-                           sill=round(z0 - wall.base_z, 4), height=round(z1 - z0, 4)))
+        opening = _checked(op, issues, _opening, op, wall, lo, hi, z0, z1)
+        if opening:
+            out.append(opening)
     return out
+
+
+def _opening(op, wall: Wall, lo: float, hi: float, z0: float, z1: float) -> Opening:
+    fillings = [r.RelatedBuildingElement for r in op.HasFillings]
+    filler = fillings[0] if fillings else None
+    kind = "door" if filler and filler.is_a("IfcDoor") else "window" if filler and filler.is_a(
+        "IfcWindow") else "opening"
+    src = filler or op
+    return Opening(id=src.GlobalId, source_id=src.GlobalId, kind=kind, wall_id=wall.id,
+                   offset=round(lo, 4), width=round(hi - lo, 4),
+                   sill=round(z0 - wall.base_z, 4), height=round(z1 - z0, 4))
 
 
 def _space(e, issues: list[Issue]) -> Space | None:

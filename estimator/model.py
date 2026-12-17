@@ -11,7 +11,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, model_validator
 
-Point2 = tuple[float, float]
+from estimator.geometry import Point2, drop_collinear, polygon_area
 
 
 class Issue(BaseModel):
@@ -33,9 +33,15 @@ class Space(BaseModel):
     source_id: str
     name: str
     level_id: str | None = None
-    footprint: list[Point2] = Field(min_length=3)  # closed polygon, no repeated last point
+    footprint: list[Point2] = Field(min_length=3)  # polygon outline; a repeated closing point is tolerated
     base_z: float
     height: float = Field(gt=0)
+
+    @model_validator(mode="after")
+    def _has_area(self) -> Space:
+        if len(drop_collinear(self.footprint)) < 3 or polygon_area(self.footprint) <= 1e-9:
+            raise ValueError(f"space {self.id} footprint encloses no area")
+        return self
 
 
 class Wall(BaseModel):
