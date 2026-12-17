@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="stack">
+  <div class="head">
+    <div>
+      <h1>Construction cost estimator</h1>
+      <p class="muted">Load a building model, run versioned trade rules, and get paint and drywall cost sheets where every number can be traced back to the model.</p>
+    </div>
+  </div>
+
+  {% if error %}<div class="notice err" role="alert"><b>Could not read the model.</b> {{ error }}</div>{% endif %}
+
+  <div class="grid2">
+    <form class="card" method="post" action="/projects/sample">
+      <h2>Sample house</h2>
+      <p class="muted">A synthetic one-storey house generated as a real IFC4 file: four rooms, seven walls, four doors and six windows.</p>
+      <p style="margin-top:18px"><button class="btn" type="submit">Open the sample</button></p>
+    </form>
+    <form class="card" method="post" action="/projects/upload" enctype="multipart/form-data">
+      <h2>Upload a model</h2>
+      <p class="muted">IFC (<code>.ifc</code>) or the normalized building JSON (<code>.json</code>).</p>
+      <p style="margin-top:14px"><input type="file" name="file" accept=".ifc,.json" required aria-label="Model file"></p>
+      <p style="margin-top:12px"><button class="btn ghost" type="submit">Upload and read</button></p>
+    </form>
+  </div>
+
+  {% if projects %}
+  <div>
+    <div class="section-title"><h2>Open projects</h2><span class="faint">kept in memory until the server restarts</span></div>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Model</th><th>Rooms</th><th>Walls</th><th>Opened (UTC)</th></tr></thead>
+      <tbody>
+      {% for p in projects %}
+        <tr><td><a href="/p/{{ p.id }}/estimate">{{ p.filename }}</a></td><td class="num">{{ p.building.spaces|length }}</td>
+          <td class="num">{{ p.building.walls|length }}</td><td>{{ p.created.strftime('%Y-%m-%d %H:%M') }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+  </div>
+  {% endif %}
+
+  <div class="notice warn"><b>Demo rules and prices.</b> Every rule parameter and unit price shipped with this app is a synthetic placeholder, marked UNVALIDATED. They show how the engine works; they are not construction standards or supplier quotes.</div>
+</div>
+{% endblock %}

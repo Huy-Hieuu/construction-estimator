@@ -1,0 +1,14 @@
+# Price book. Applied after quantities are computed; rule sets never see prices.
+# UNVALIDATED: synthetic demo prices, not quotes. Replace with real supplier prices.
+id: demo-prices
+version: 0.1.0
+currency: USD
+status: UNVALIDATED
+items:
+  paint_wall_finish: {label: "Interior wall paint, eggshell, 1 gal", unit: gal, unit_price: 38.00}
+  paint_ceiling_finish: {label: "Ceiling paint, flat white, 1 gal", unit: gal, unit_price: 32.00}
+  paint_primer: {label: "Drywall primer, 1 gal", unit: gal, unit_price: 24.00}
+  drywall_sheet: {label: "Gypsum board 1/2 in, 4 x 8 ft", unit: sheet, unit_price: 16.50}
+  drywall_screws: {label: "Drywall screws 1-1/4 in, box of 1000", unit: box, unit_price: 14.00}
+  joint_tape: {label: "Paper joint tape, 250 ft roll", unit: roll, unit_price: 6.00}
+  joint_compound: {label: "Premixed joint compound, 4.5 gal bucket", unit: bucket, unit_price: 21.00}

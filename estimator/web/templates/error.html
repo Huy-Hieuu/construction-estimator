@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="stack">
+  <h1>The estimate could not run</h1>
+  <div class="notice err" role="alert"><b>Error.</b> {{ message }}</div>
+  <p><a href="/p/{{ project.id }}/rules">Back to rules and prices</a></p>
+</div>
+{% endblock %}

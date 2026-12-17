@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+{% block title %}Cost sheet - {{ project.filename }}{% endblock %}
+{% block content %}
+<div class="stack">
+  <div class="head">
+    <div>
+      <h1>Cost sheet</h1>
+      <p class="muted">Quantities come from the rule sets, prices from price book <code>{{ book.id }} {{ book.version }}</code>, applied afterwards. Click a quantity to see how it was calculated.</p>
+    </div>
+    <div class="actions">
+      <a class="btn quiet" href="/p/{{ project.id }}/rules">Change rules or prices</a>
+      <a class="btn quiet" href="/p/{{ project.id }}/estimate.csv">Download CSV</a>
+    </div>
+  </div>
+
+  <div class="stats">
+    <div class="stat hero"><div class="v">{{ est.currency }} {{ est.total|money }}</div><div class="l">Estimated material cost</div></div>
+    {% for t, sheet in est.sheets.items() %}
+    <div class="stat"><div class="v">{{ sheet.total|money }}</div><div class="l">{{ sheet.title.split(' (')[0] }}</div></div>
+    {% endfor %}
+  </div>
+
+  {% if project.overrides or project.prices %}
+  <div class="notice warn"><b>Project settings differ from the defaults:</b>
+    {% for t, o in project.overrides.items() %}{% for n, val in o.items() %}<code>{{ t }}.{{ n }} = {{ val|fmt }}</code> {% endfor %}{% endfor %}
+    {% for mat, price in project.prices.items() %}<code>price {{ mat }} = {{ price|fmt }}</code> {% endfor %}
+  </div>
+  {% endif %}
+
+  {{ m.issues(est.issues) }}
+
+  {% for t, sheet in est.sheets.items() %}
+  {% set run = est.runs[t] %}
+  <section>
+    <div class="section-title">
+      <h2>{{ sheet.title }}</h2>
+      <span class="faint">rule set <code>{{ run.ruleset }} {{ run.version }}</code></span>
+      <span class="badge warn">UNVALIDATED</span>
+    </div>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Material</th><th class="num">Calculated</th><th class="num">Allowance</th><th class="num">Buy</th>
+        <th class="num">Unit price</th><th class="num">Total</th></tr></thead>
+      <tbody>
+      {% for line in sheet.lines %}
+        <tr>
+          <td>{{ line.label }}<span class="sub">{{ line.description or '' }}</span>
+            {% if line.problem %}<span class="badge err">{{ line.problem }}</span>{% endif %}</td>
+          <td class="num"><a href="/p/{{ project.id }}/trace/{{ t }}?key={{ line.net_key|urlencode }}">{{ line.net|fmt }}</a></td>
+          <td class="num">{{ line.allowance|fmt }}</td>
+          <td class="num"><a href="/p/{{ project.id }}/trace/{{ t }}?key={{ line.purchase_key|urlencode }}"><b>{{ line.purchase|fmt }}</b></a> <span class="faint">{{ line.unit }}</span></td>
+          <td class="num">{% if line.unit_price is not none %}{{ line.unit_price|money }} <span class="faint">/ {{ line.price_unit }}</span>{% else %}-{% endif %}</td>
+          <td class="num">{% if line.total is not none %}{{ line.total|money }}{% else %}-{% endif %}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+      <tfoot><tr><td colspan="5">Total {{ sheet.title.split(' (')[0]|lower }}</td><td class="num">{{ sheet.currency }} {{ sheet.total|money }}</td></tr></tfoot>
+    </table></div>
+    {% if t == 'drywall' %}
+    <div style="margin-top:16px">{{ m.compare(project, run) }}</div>
+    {% endif %}
+  </section>
+  {% endfor %}
+  <p class="faint">Allowance = waste, damage and rounding up to whole purchase units (buy minus calculated).</p>
+</div>
+{% endblock %}

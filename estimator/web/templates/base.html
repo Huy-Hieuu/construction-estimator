@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Estimator{% endblock %}</title>
+  <link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="inner">
+    <a class="brand" href="/"><span class="logo" aria-hidden="true"></span>Estimator</a>
+    {% if project %}<span class="crumb">/ {{ project.filename }}</span>{% endif %}
+  </div>
+</header>
+<main class="inner">
+  {% if project %}
+  <nav class="tabs" aria-label="Project">
+    <a href="/p/{{ project.id }}" class="{{ 'on' if tab == 'model' }}">Model</a>
+    <a href="/p/{{ project.id }}/rules" class="{{ 'on' if tab == 'rules' }}">Rules &amp; prices</a>
+    <a href="/p/{{ project.id }}/estimate" class="{{ 'on' if tab == 'estimate' }}">Cost sheet</a>
+    <a href="/p/{{ project.id }}/layout" class="{{ 'on' if tab == 'layout' }}">Drywall layout</a>
+  </nav>
+  {% endif %}
+  {% block content %}{% endblock %}
+</main>
+</body>
+</html>

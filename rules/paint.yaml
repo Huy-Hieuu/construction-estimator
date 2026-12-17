@@ -1,0 +1,54 @@
+# Interior paint rule set.
+# UNVALIDATED: every number below is a synthetic placeholder for the demo,
+# not a construction standard. A paint estimator must review and own this file.
+id: paint
+version: 0.1.0
+title: Interior paint (walls and ceilings)
+status: UNVALIDATED
+description: >
+  Net paintable area of interior wall faces (openings deducted) and ceilings,
+  times coats, divided by coverage, plus a waste allowance, bought in whole gallons.
+
+parameters:
+  coats: {value: 2, unit: "1", min: 1, max: 5, label: Finish coats}
+  coverage: {value: 350, unit: ft2/gal, to: m2/L, min: 1, label: Finish paint coverage per coat}
+  primer_coats: {value: 1, unit: "1", min: 0, max: 3, label: Primer coats (0 = no primer)}
+  primer_coverage: {value: 300, unit: ft2/gal, to: m2/L, min: 1, label: Primer coverage per coat}
+  waste_pct: {value: 10, unit: "%", to: "1", min: 0, max: 100, label: "Waste allowance (spills, rollers, touch-ups)"}
+  paint_ceilings: {value: true, label: Paint ceilings}
+
+inputs:
+  wall_faces: [length, height, gross_area, opening_area, exterior]
+  ceilings: [area]
+
+items:
+  wall_faces:
+    where: not exterior
+    rules:
+      - {id: net_area, formula: gross_area - opening_area, unit: m2, label: Paintable wall area}
+  ceilings:
+    where: paint_ceilings
+    rules:
+      - {id: net_area, formula: area, unit: m2, label: Paintable ceiling area}
+
+rules:
+  - {id: wall_paint_purchase, formula: ceil(wall_paint_gal * (1 + waste_pct)), unit: gal,
+     label: "Wall paint to buy (whole gallons, with waste)"}
+  - {id: wall_paint_gal, formula: "convert(wall_area * coats / coverage, 'L', 'gal')", unit: gal,
+     label: Wall paint needed}
+  - {id: wall_area, formula: sum(wall_faces.net_area), unit: m2, label: Total paintable wall area}
+  - {id: ceiling_area, formula: sum(ceilings.net_area), unit: m2, label: Total paintable ceiling area}
+  - {id: ceiling_paint_gal, formula: "convert(ceiling_area * coats / coverage, 'L', 'gal')", unit: gal,
+     label: Ceiling paint needed}
+  - {id: ceiling_paint_purchase, formula: ceil(ceiling_paint_gal * (1 + waste_pct)), unit: gal,
+     label: "Ceiling paint to buy (whole gallons, with waste)"}
+  - {id: primer_gal, when: primer_coats > 0, else: 0, unit: gal, label: Primer needed,
+     formula: "convert((wall_area + ceiling_area) * primer_coats / primer_coverage, 'L', 'gal')"}
+  - {id: primer_purchase, formula: ceil(primer_gal * (1 + waste_pct)), unit: gal,
+     label: "Primer to buy (whole gallons, with waste)"}
+
+outputs:
+  - {material: paint_wall_finish, label: Wall paint, net: wall_paint_gal, purchase: wall_paint_purchase, unit: gal}
+  - {material: paint_ceiling_finish, label: Ceiling paint, net: ceiling_paint_gal, purchase: ceiling_paint_purchase,
+     unit: gal}
+  - {material: paint_primer, label: Primer, net: primer_gal, purchase: primer_purchase, unit: gal}

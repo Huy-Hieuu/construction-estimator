@@ -1,0 +1,347 @@
+{
+  "name": "Sample house",
+  "source": "ifc:house.ifc",
+  "levels": [
+    {
+      "id": "0Yj_taq_jRPPJXLNr6Ao3d",
+      "name": "Ground floor",
+      "elevation": 0.0
+    }
+  ],
+  "spaces": [
+    {
+      "id": "2swSMOz2rVxOpeUlMtE7aS",
+      "source_id": "2swSMOz2rVxOpeUlMtE7aS",
+      "name": "Living room",
+      "level_id": "0Yj_taq_jRPPJXLNr6Ao3d",
+      "footprint": [
+        [
+          0.1,
+          0.1
+        ],
+        [
+          0.1,
+          4.95
+        ],
+        [
+          5.95,
+          4.95
+        ],
+        [
+          5.95,
+          0.1
+        ]
+      ],
+      "base_z": 0.0,
+      "height": 2.7
+    },
+    {
+      "id": "0TAnGjY3jQrwxgMaaCB7C0",
+      "source_id": "0TAnGjY3jQrwxgMaaCB7C0",
+      "name": "Kitchen",
+      "level_id": "0Yj_taq_jRPPJXLNr6Ao3d",
+      "footprint": [
+        [
+          6.05,
+          0.1
+        ],
+        [
+          6.05,
+          4.95
+        ],
+        [
+          9.9,
+          4.95
+        ],
+        [
+          9.9,
+          0.1
+        ]
+      ],
+      "base_z": 0.0,
+      "height": 2.7
+    },
+    {
+      "id": "3tPDP8tk9MZAPIRtjYtZhO",
+      "source_id": "3tPDP8tk9MZAPIRtjYtZhO",
+      "name": "Bedroom 1",
+      "level_id": "0Yj_taq_jRPPJXLNr6Ao3d",
+      "footprint": [
+        [
+          0.1,
+          5.05
+        ],
+        [
+          0.1,
+          7.9
+        ],
+        [
+          3.95,
+          7.9
+        ],
+        [
+          3.95,
+          5.05
+        ]
+      ],
+      "base_z": 0.0,
+      "height": 2.7
+    },
+    {
+      "id": "1zXKNsKYXNyRJO9yrwK0qy",
+      "source_id": "1zXKNsKYXNyRJO9yrwK0qy",
+      "name": "Bedroom 2",
+      "level_id": "0Yj_taq_jRPPJXLNr6Ao3d",
+      "footprint": [
+        [
+          4.05,
+          5.05
+        ],
+        [
+          4.05,
+          7.9
+        ],
+        [
+          9.9,
+          7.9
+        ],
+        [
+          9.9,
+          5.05
+        ]
+      ],
+      "base_z": 0.0,
+      "height": 2.7
+    }
+  ],
+  "walls": [
+    {
+      "id": "10QWf5mm5IIPfz79iwL7mk",
+      "source_id": "10QWf5mm5IIPfz79iwL7mk",
+      "name": "Wall S",
+      "level_id": "0Yj_taq_jRPPJXLNr6Ao3d",
+      "start": [
+        0.0,
+        0.0
+      ],
+      "end": [
+        10.0,
+        0.0
+      ],
+      "thickness": 0.2,
+      "base_z": 0.0,
+      "height": 2.7
+    },
+    {
+      "id": "15AWoQG4HKWePiW0VXZbik",
+      "source_id": "15AWoQG4HKWePiW0VXZbik",
+      "name": "Wall E",
+      "level_id": "0Yj_taq_jRPPJXLNr6Ao3d",
+      "start": [
+        10.0,
+        0.0
+      ],
+      "end": [
+        10.0,
+        8.0
+      ],
+      "thickness": 0.2,
+      "base_z": 0.0,
+      "height": 2.7
+    },
+    {
+      "id": "03eVKC5tPLc9Qk0W$zon7u",
+      "source_id": "03eVKC5tPLc9Qk0W$zon7u",
+      "name": "Wall N",
+      "level_id": "0Yj_taq_jRPPJXLNr6Ao3d",
+      "start": [
+        10.0,
+        8.0
+      ],
+      "end": [
+        0.0,
+        8.0
+      ],
+      "thickness": 0.2,
+      "base_z": 0.0,
+      "height": 2.7
+    },
+    {
+      "id": "0NEPo28PXJ38FKiLGtoeqb",
+      "source_id": "0NEPo28PXJ38FKiLGtoeqb",
+      "name": "Wall W",
+      "level_id": "0Yj_taq_jRPPJXLNr6Ao3d",
+      "start": [
+        0.0,
+        8.0
+      ],
+      "end": [
+        0.0,
+        0.0
+      ],
+      "thickness": 0.2,
+      "base_z": 0.0,
+      "height": 2.7
+    },
+    {
+      "id": "0VDDc9WAPSURwn_3qcZz1_",
+      "source_id": "0VDDc9WAPSURwn_3qcZz1_",
+      "name": "Partition Y5",
+      "level_id": "0Yj_taq_jRPPJXLNr6Ao3d",
+      "start": [
+        0.0,
+        5.0
+      ],
+      "end": [
+        10.0,
+        5.0
+      ],
+      "thickness": 0.1,
+      "base_z": 0.0,
+      "height": 2.7
+    },
+    {
+      "id": "05ehCi2BXHmhTq6u2YyuU$",
+      "source_id": "05ehCi2BXHmhTq6u2YyuU$",
+      "name": "Partition X6",
+      "level_id": "0Yj_taq_jRPPJXLNr6Ao3d",
+      "start": [
+        6.0,
+        0.0
+      ],
+      "end": [
+        6.0,
+        5.0
+      ],
+      "thickness": 0.1,
+      "base_z": 0.0,
+      "height": 2.7
+    },
+    {
+      "id": "02YbNpaA1Siexy5TLQfRbP",
+      "source_id": "02YbNpaA1Siexy5TLQfRbP",
+      "name": "Partition X4",
+      "level_id": "0Yj_taq_jRPPJXLNr6Ao3d",
+      "start": [
+        4.0,
+        5.0
+      ],
+      "end": [
+        4.0,
+        8.0
+      ],
+      "thickness": 0.1,
+      "base_z": 0.0,
+      "height": 2.7
+    }
+  ],
+  "openings": [
+    {
+      "id": "1aYHOO2FLPJhSX1OfDxzoN",
+      "source_id": "1aYHOO2FLPJhSX1OfDxzoN",
+      "kind": "door",
+      "wall_id": "10QWf5mm5IIPfz79iwL7mk",
+      "offset": 2.0,
+      "width": 0.9,
+      "sill": 0.0,
+      "height": 2.1
+    },
+    {
+      "id": "20a6qSRw1HPPaLKxvgFwOt",
+      "source_id": "20a6qSRw1HPPaLKxvgFwOt",
+      "kind": "window",
+      "wall_id": "10QWf5mm5IIPfz79iwL7mk",
+      "offset": 3.6,
+      "width": 1.8,
+      "sill": 0.9,
+      "height": 1.2
+    },
+    {
+      "id": "2SkOFQs3vMWeerifuiLb8h",
+      "source_id": "2SkOFQs3vMWeerifuiLb8h",
+      "kind": "window",
+      "wall_id": "10QWf5mm5IIPfz79iwL7mk",
+      "offset": 7.4,
+      "width": 1.2,
+      "sill": 1.0,
+      "height": 1.1
+    },
+    {
+      "id": "3i1iGP0OXPofVKlKAGjMAl",
+      "source_id": "3i1iGP0OXPofVKlKAGjMAl",
+      "kind": "window",
+      "wall_id": "15AWoQG4HKWePiW0VXZbik",
+      "offset": 2.0,
+      "width": 1.2,
+      "sill": 1.0,
+      "height": 1.1
+    },
+    {
+      "id": "0CAJgkYP9J78f5skiuYrvI",
+      "source_id": "0CAJgkYP9J78f5skiuYrvI",
+      "kind": "window",
+      "wall_id": "03eVKC5tPLc9Qk0W$zon7u",
+      "offset": 2.2,
+      "width": 1.4,
+      "sill": 0.9,
+      "height": 1.2
+    },
+    {
+      "id": "0VasarXYzKRwjeRg4j2XOm",
+      "source_id": "0VasarXYzKRwjeRg4j2XOm",
+      "kind": "window",
+      "wall_id": "03eVKC5tPLc9Qk0W$zon7u",
+      "offset": 7.5,
+      "width": 1.2,
+      "sill": 0.9,
+      "height": 1.2
+    },
+    {
+      "id": "33Lz35NYfKS9cclcSlMOOX",
+      "source_id": "33Lz35NYfKS9cclcSlMOOX",
+      "kind": "window",
+      "wall_id": "0NEPo28PXJ38FKiLGtoeqb",
+      "offset": 5.0,
+      "width": 1.2,
+      "sill": 0.9,
+      "height": 1.2
+    },
+    {
+      "id": "2bC_wpU1bG5OWbGubcbhcn",
+      "source_id": "2bC_wpU1bG5OWbGubcbhcn",
+      "kind": "door",
+      "wall_id": "0VDDc9WAPSURwn_3qcZz1_",
+      "offset": 2.0,
+      "width": 0.8,
+      "sill": 0.0,
+      "height": 2.1
+    },
+    {
+      "id": "0yZS_LgRLPjwMTsRi7r4qD",
+      "source_id": "0yZS_LgRLPjwMTsRi7r4qD",
+      "kind": "door",
+      "wall_id": "0VDDc9WAPSURwn_3qcZz1_",
+      "offset": 7.0,
+      "width": 0.8,
+      "sill": 0.0,
+      "height": 2.1
+    },
+    {
+      "id": "336HfRqjPPf8tu7VOjECxG",
+      "source_id": "336HfRqjPPf8tu7VOjECxG",
+      "kind": "door",
+      "wall_id": "05ehCi2BXHmhTq6u2YyuU$",
+      "offset": 3.0,
+      "width": 0.8,
+      "sill": 0.0,
+      "height": 2.1
+    }
+  ],
+  "issues": [
+    {
+      "severity": "warning",
+      "element": null,
+      "message": "1 IfcSlab element(s) are not used by any trade yet"
+    }
+  ]
+}

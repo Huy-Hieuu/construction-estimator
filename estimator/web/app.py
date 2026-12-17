@@ -1,0 +1,260 @@
+"""Web UI: upload a model, tune rules and prices, run the estimate, inspect every number."""
+
+from __future__ import annotations
+
+import csv
+import io
+import tempfile
+import uuid
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+from fastapi import FastAPI, HTTPException, Request, UploadFile
+from fastapi.responses import HTMLResponse, RedirectResponse, Response
+from fastapi.staticfiles import StaticFiles
+from fastapi.templating import Jinja2Templates
+
+from estimator.adapters import AdapterError, load_model
+from estimator.engine.ruleset import RuleSetError
+from estimator.engine.runner import RunError
+from estimator.estimate import SAMPLES_DIR, Estimate, estimate, load_default_pricebook, load_rulesets
+from estimator.model import Building
+
+HERE = Path(__file__).parent
+MAX_UPLOAD = 50 * 1024 * 1024
+
+app = FastAPI(title="Construction estimator")
+app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
+templates = Jinja2Templates(directory=HERE / "templates")
+
+RULESETS = load_rulesets()
+BOOK = load_default_pricebook()
+
+
+@dataclass
+class Project:
+    id: str
+    building: Building
+    filename: str
+    created: datetime
+    overrides: dict[str, dict[str, Any]] = field(default_factory=dict)
+    prices: dict[str, float] = field(default_factory=dict)
+
+    def run(self) -> Estimate:
+        return estimate(self.building, RULESETS, BOOK, self.overrides, self.prices)
+
+
+# shortcut: projects live in memory and vanish on restart; add a database when users need saved projects.
+PROJECTS: dict[str, Project] = {}
+
+
+def fmt(value: Any, digits: int = 2) -> str:
+    if isinstance(value, bool):
+        return "yes" if value else "no"
+    if isinstance(value, float):
+        if value.is_integer() and abs(value) < 1e15:
+            return f"{int(value):,}"
+        return f"{value:,.{digits}f}"
+    if isinstance(value, int):
+        return f"{value:,}"
+    return str(value)
+
+
+templates.env.filters["fmt"] = fmt
+templates.env.filters["money"] = lambda v: f"{v:,.2f}"
+# Form inputs must round-trip through float(): no thousands separators, no trailing '.0'.
+templates.env.filters["plain"] = lambda v: (
+    (str(int(v)) if v.is_integer() else repr(v)) if isinstance(v, float) else str(v))
+
+
+def page(request: Request, name: str, status: int = 200, **ctx: Any) -> HTMLResponse:
+    return templates.TemplateResponse(request, name, ctx, status_code=status)
+
+
+def project(pid: str) -> Project:
+    p = PROJECTS.get(pid)
+    if p is None:
+        raise HTTPException(404, "project not found (projects are kept in memory until the server restarts)")
+    return p
+
+
+def run_or_error(request: Request, p: Project) -> Estimate | HTMLResponse:
+    try:
+        return p.run()
+    except (RuleSetError, RunError) as e:
+        return page(request, "error.html", 400, project=p, message=str(e))
+
+
+def _add(building: Building, filename: str) -> RedirectResponse:
+    pid = uuid.uuid4().hex[:8]
+    PROJECTS[pid] = Project(pid, building, filename, datetime.now(UTC))
+    return RedirectResponse(f"/p/{pid}", status_code=303)
+
+
+@app.get("/", response_class=HTMLResponse)
+def home(request: Request):
+    return page(request, "home.html", projects=sorted(PROJECTS.values(), key=lambda p: p.created, reverse=True))
+
+
+@app.post("/projects/sample")
+def new_sample():
+    return _add(load_model(SAMPLES_DIR / "house.ifc"), "house.ifc (sample)")
+
+
+@app.post("/projects/upload")
+async def upload(request: Request, file: UploadFile):
+    name = Path(file.filename or "").name
+    data = await file.read(MAX_UPLOAD + 1)
+    error = None
+    if len(data) > MAX_UPLOAD:
+        error = f"{name} is larger than {MAX_UPLOAD // 2**20} MB"
+    elif not data:
+        error = "the uploaded file is empty"
+    else:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / (name or "upload")
+            path.write_bytes(data)
+            try:
+                return _add(load_model(path), name)
+            except AdapterError as e:
+                error = str(e)
+    return page(request, "home.html", 400, error=error,
+                projects=sorted(PROJECTS.values(), key=lambda p: p.created, reverse=True))
+
+
+@app.get("/p/{pid}", response_class=HTMLResponse)
+def model_page(request: Request, pid: str):
+    p = project(pid)
+    e = run_or_error(request, p)
+    if isinstance(e, HTMLResponse):
+        return e
+    return page(request, "model.html", project=p, est=e, tab="model")
+
+
+@app.get("/p/{pid}/model.json")
+def model_json(pid: str):
+    p = project(pid)
+    return Response(p.building.model_dump_json(indent=2), media_type="application/json",
+                    headers={"Content-Disposition": f'attachment; filename="{Path(p.filename).stem}.json"'})
+
+
+@app.get("/p/{pid}/rules", response_class=HTMLResponse)
+def rules_page(request: Request, pid: str):
+    p = project(pid)
+    return page(request, "rules.html", project=p, rulesets=RULESETS, book=BOOK, tab="rules", errors=[],
+                values=_current_values(p))
+
+
+def _current_values(p: Project) -> dict[str, Any]:
+    values = {f"{t}.{n}": p.overrides.get(t, {}).get(n, prm.value)
+              for t, rs in RULESETS.items() for n, prm in rs.parameters.items()}
+    values |= {f"price.{m}": p.prices.get(m, item.unit_price) for m, item in BOOK.items.items()}
+    return values
+
+
+@app.post("/p/{pid}/rules", response_class=HTMLResponse)
+async def save_rules(request: Request, pid: str):
+    p = project(pid)
+    form = await request.form()
+    overrides: dict[str, dict[str, Any]] = {}
+    prices: dict[str, float] = {}
+    errors = []
+    for t, rs in RULESETS.items():
+        for n, prm in rs.parameters.items():
+            raw = form.get(f"{t}.{n}")
+            if raw is None:
+                continue
+            try:
+                value = prm.coerce(n, raw)
+            except RuleSetError as e:
+                errors.append(f"{rs.title}: {e}")
+                continue
+            if value != prm.coerce(n, prm.value):
+                overrides.setdefault(t, {})[n] = value
+    for m, item in BOOK.items.items():
+        raw = form.get(f"price.{m}")
+        if raw is None:
+            continue
+        try:
+            price = float(raw)
+            if not price >= 0 or price == float("inf"):
+                raise ValueError
+        except ValueError:
+            errors.append(f"price of {item.label}: '{raw}' is not a price >= 0")
+            continue
+        if price != item.unit_price:
+            prices[m] = price
+    if errors:
+        return page(request, "rules.html", 400, project=p, rulesets=RULESETS, book=BOOK, tab="rules",
+                    errors=errors, values={**_current_values(p), **dict(form)})
+    p.overrides, p.prices = overrides, prices
+    return RedirectResponse(f"/p/{pid}/estimate", status_code=303)
+
+
+@app.post("/p/{pid}/rules/reset")
+def reset_rules(pid: str):
+    p = project(pid)
+    p.overrides, p.prices = {}, {}
+    return RedirectResponse(f"/p/{pid}/rules", status_code=303)
+
+
+@app.get("/p/{pid}/estimate", response_class=HTMLResponse)
+def estimate_page(request: Request, pid: str):
+    p = project(pid)
+    e = run_or_error(request, p)
+    if isinstance(e, HTMLResponse):
+        return e
+    return page(request, "estimate.html", project=p, est=e, book=BOOK, tab="estimate")
+
+
+@app.get("/p/{pid}/estimate.csv")
+def estimate_csv(pid: str):
+    p = project(pid)
+    e = p.run()
+    buf = io.StringIO()
+    w = csv.writer(buf)
+    w.writerow(["trade", "rule set version", "material", "description", "calculated quantity",
+                "allowance (waste, damage, rounding)", "purchase quantity", "unit", "unit price",
+                "price unit", "total", "currency", "trace key", "problem"])
+    for s in e.sheets.values():
+        for line in s.lines:
+            w.writerow([s.trade, s.ruleset_version, line.material, line.description, round(line.net, 4),
+                        round(line.allowance, 4), line.purchase, line.unit, line.unit_price, line.price_unit,
+                        None if line.total is None else round(line.total, 2), s.currency, line.purchase_key,
+                        line.problem or ""])
+    return Response(buf.getvalue(), media_type="text/csv",
+                    headers={"Content-Disposition": f'attachment; filename="estimate-{pid}.csv"'})
+
+
+@app.get("/p/{pid}/trace/{trade}", response_class=HTMLResponse)
+def trace_page(request: Request, pid: str, trade: str, key: str):
+    p = project(pid)
+    e = run_or_error(request, p)
+    if isinstance(e, HTMLResponse):
+        return e
+    run = e.runs.get(trade)
+    if run is None or key not in run.trace:
+        raise HTTPException(404, f"no calculation '{key}' in trade '{trade}'")
+    return page(request, "trace.html", project=p, est=e, run=run, key=key, tab="estimate")
+
+
+@app.get("/p/{pid}/layout", response_class=HTMLResponse)
+def layout_page(request: Request, pid: str):
+    p = project(pid)
+    e = run_or_error(request, p)
+    if isinstance(e, HTMLResponse):
+        return e
+    run = e.runs["drywall"]
+    space_of = {f.id: f.space_id for f in e.surfaces.wall_faces} | {c.id: c.space_id for c in e.surfaces.ceilings}
+    surfaces = run.plugin_details["layout"]["surfaces"]
+    groups = [(s.name, [x for x in surfaces if space_of[x["id"]] == s.id]) for s in e.building.spaces]
+    return page(request, "layout.html", project=p, est=e, run=run, tab="layout",
+                groups=[g for g in groups if g[1]], sheet=run.plugin_details["layout"]["sheet"])
+
+
+def main() -> None:
+    import uvicorn
+
+    uvicorn.run("estimator.web.app:app", host="127.0.0.1", port=8000)
