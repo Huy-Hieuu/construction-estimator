@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+{% block title %}Model - {{ project.filename }}{% endblock %}
+{% block content %}
+{% set b = est.building %}
+{% set s = est.surfaces %}
+<div class="stack">
+  <div class="head">
+    <div>
+      <h1>{{ b.name }}</h1>
+      <p class="muted">Read from <code>{{ b.source }}</code> into the normalized building model. Wall faces and ceilings below are derived from it and are what every trade estimates.</p>
+    </div>
+    <a class="btn quiet" href="/p/{{ project.id }}/model.json">Download normalized JSON</a>
+  </div>
+
+  <div class="stats">
+    <div class="stat"><div class="v">{{ b.levels|length }}</div><div class="l">Levels</div></div>
+    <div class="stat"><div class="v">{{ b.spaces|length }}</div><div class="l">Rooms</div></div>
+    <div class="stat"><div class="v">{{ b.walls|length }}</div><div class="l">Walls</div></div>
+    <div class="stat"><div class="v">{{ b.openings|length }}</div><div class="l">Doors, windows, openings</div></div>
+    <div class="stat"><div class="v">{{ s.wall_faces|rejectattr('exterior')|list|length }}</div><div class="l">Interior wall faces</div></div>
+  </div>
+
+  {{ m.issues(est.issues) }}
+
+  <div>
+    <div class="section-title"><h2>Rooms and their surfaces</h2><span class="faint">metres, square metres</span></div>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Surface</th><th class="num">Length</th><th class="num">Height</th><th class="num">Gross</th>
+        <th class="num">Openings</th><th class="num">Net</th><th class="hide-sm">Source</th></tr></thead>
+      <tbody>
+      {% for sp in b.spaces %}
+        {% set ceiling = s.ceilings|selectattr('space_id', 'equalto', sp.id)|first %}
+        <tr><td class="group" colspan="7">{{ sp.name }} <span class="faint">- floor {{ ceiling.area|dim }} m², height {{ sp.height|dim }} m</span></td></tr>
+        {% for f in s.wall_faces if f.space_id == sp.id %}
+        <tr><td>{{ f.label.split(' - ')[0] }}</td><td class="num">{{ f.length|dim }}</td><td class="num">{{ f.height|dim }}</td>
+          <td class="num">{{ f.gross_area|dim }}</td>
+          <td class="num">{% if f.openings %}{{ f.opening_area|dim }} <span class="faint">({{ f.openings|length }})</span>{% else %}<span class="faint">-</span>{% endif %}</td>
+          <td class="num">{{ (f.gross_area - f.opening_area)|dim }}</td>
+          <td class="hide-sm"><span class="mono faint">{{ f.source_ids[0] }}</span></td></tr>
+        {% endfor %}
+        <tr><td>Ceiling{% if not ceiling.rectangular %} <span class="badge warn">not rectangular</span>{% endif %}</td>
+          <td class="num">{{ ceiling.length|dim }}</td><td class="num">{{ ceiling.width|dim }}</td><td class="num">{{ ceiling.area|dim }}</td>
+          <td class="num faint">-</td><td class="num">{{ ceiling.area|dim }}</td><td class="hide-sm"><span class="mono faint">{{ sp.source_id }}</span></td></tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+  </div>
+
+  <div class="grid2">
+    <div>
+      <div class="section-title"><h2>Walls</h2></div>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Wall</th><th class="num">Length</th><th class="num">Thick.</th><th class="num">Height</th></tr></thead>
+        <tbody>
+        {% for w in b.walls %}
+          {% set length = ((w.end[0]-w.start[0])**2 + (w.end[1]-w.start[1])**2) ** 0.5 %}
+          <tr><td>{{ w.name }}<span class="sub mono">{{ w.source_id }}</span></td><td class="num">{{ length|dim }}</td>
+            <td class="num">{{ w.thickness|dim }}</td><td class="num">{{ w.height|dim }}</td></tr>
+        {% endfor %}
+        </tbody>
+      </table></div>
+    </div>
+    <div>
+      <div class="section-title"><h2>Doors and windows</h2></div>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Kind</th><th>Wall</th><th class="num">Width</th><th class="num">Height</th><th class="num">Sill</th></tr></thead>
+        <tbody>
+        {% set walls = {} %}{% for w in b.walls %}{% set _ = walls.update({w.id: w.name}) %}{% endfor %}
+        {% for o in b.openings %}
+          <tr><td>{{ o.kind }}<span class="sub mono">{{ o.source_id }}</span></td><td>{{ walls[o.wall_id] }}</td>
+            <td class="num">{{ o.width|dim }}</td><td class="num">{{ o.height|dim }}</td><td class="num">{{ o.sill|dim }}</td></tr>
+        {% endfor %}
+        </tbody>
+      </table></div>
+    </div>
+  </div>
+</div>
+{% endblock %}

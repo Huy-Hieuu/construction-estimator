@@ -1,0 +1,85 @@
+# Drywall rule set.
+# UNVALIDATED: every number below is a synthetic placeholder for the demo,
+# not a construction standard. A drywall estimator must review and own this file.
+id: drywall
+version: 0.1.0
+title: Drywall (interior wall faces and ceilings)
+status: UNVALIDATED
+description: >
+  Two estimates side by side. Area method: net board area / sheet area, plus a
+  flat waste allowance. Layout method: the drywall.sheet_layout plug-in hangs and
+  cuts real sheets per surface, cuts openings out, and reuses offcuts.
+  `sheet_basis` picks which one is bought. Accessories follow the bought sheets and board area.
+
+parameters:
+  sheet_width: {value: 4, unit: ft, to: m, min: 1, max: 6, label: Sheet width}
+  sheet_length: {value: 8, unit: ft, to: m, min: 4, max: 16, label: Sheet length}
+  wall_orientation: {value: horizontal, choices: [horizontal, vertical], label: Wall sheet orientation}
+  include_ceilings: {value: true, label: Board the ceilings}
+  min_offcut: {value: 12, unit: in, to: m, min: 0, label: Smallest offcut side worth keeping}
+  reuse_offcuts: {value: true, label: Reuse offcuts on other surfaces}
+  waste_pct: {value: 12, unit: "%", to: "1", min: 0, max: 100, label: Area method - cutting waste allowance}
+  damage_pct: {value: 3, unit: "%", to: "1", min: 0, max: 100, label: Damage / breakage allowance (both methods)}
+  sheet_basis: {value: layout, choices: [layout, area], label: Which estimate is bought}
+  screws_per_sheet: {value: 32, unit: each/sheet, min: 0, label: Screws per sheet}
+  screws_per_box: {value: 1000, unit: each/box, min: 1, label: Screws per box}
+  tape_per_area: {value: 0.37, unit: ft/ft2, to: m/m2, min: 0, label: Joint tape per board area}
+  tape_roll: {value: 250, unit: ft, to: m, min: 1, label: Tape roll length}
+  compound_per_area: {value: 0.0125, unit: gal/ft2, to: L/m2, min: 0, label: Joint compound per board area}
+  compound_bucket: {value: 4.5, unit: gal, to: L, min: 0.5, label: Compound bucket size}
+
+inputs:
+  wall_faces: [length, height, gross_area, opening_area, exterior]
+  ceilings: [area]
+
+items:
+  wall_faces:
+    where: not exterior
+    rules:
+      - {id: net_area, formula: gross_area - opening_area, unit: m2, label: Board area of this face}
+  ceilings:
+    where: include_ceilings
+    rules:
+      - {id: net_area, formula: area, unit: m2, label: Board area of this ceiling}
+
+plugins:
+  layout:
+    use: drywall.sheet_layout
+    collections: [wall_faces, ceilings]
+    params: [sheet_width, sheet_length, wall_orientation, min_offcut, reuse_offcuts]
+
+rules:
+  - {id: board_area, formula: sum(wall_faces.net_area) + sum(ceilings.net_area), unit: m2, label: Net board area}
+  - {id: sheet_area, formula: sheet_width * sheet_length, unit: m2, label: Area of one sheet}
+  # Area method
+  - {id: area_sheets, formula: board_area / sheet_area, unit: sheet, label: Area method - sheets (no waste)}
+  - {id: area_purchase, formula: ceil(area_sheets * (1 + waste_pct + damage_pct)), unit: sheet,
+     label: Area method - sheets to buy}
+  # Layout method
+  - {id: layout_purchase, formula: ceil(layout.sheets * (1 + damage_pct)), unit: sheet,
+     label: Layout method - sheets to buy}
+  - {id: layout_waste_pct, formula: "layout.waste_area / layout.covered_area * 100 if layout.covered_area > 0 else 0",
+     unit: "%", label: Layout method - real cutting waste}
+  - {id: method_difference, formula: layout_purchase - area_purchase, unit: sheet,
+     label: Layout minus area method (sheets)}
+  # What is bought
+  - {id: sheets_needed, formula: "layout.sheets if sheet_basis == 'layout' else area_sheets", unit: sheet,
+     label: "Sheets needed (chosen method, before allowance)"}
+  - {id: sheets_purchase, formula: "layout_purchase if sheet_basis == 'layout' else area_purchase", unit: sheet,
+     label: Sheets to buy (chosen method)}
+  # Accessories
+  - {id: screws, formula: sheets_purchase * screws_per_sheet, unit: each, label: Screws needed}
+  - {id: screw_boxes, formula: screws / screws_per_box, unit: box, label: Screw boxes needed}
+  - {id: screw_boxes_purchase, formula: ceil(screw_boxes), unit: box, label: Screw boxes to buy}
+  - {id: tape_rolls, formula: board_area * tape_per_area / tape_roll, unit: roll, label: Tape rolls needed}
+  - {id: tape_purchase, formula: ceil(tape_rolls * (1 + damage_pct)), unit: roll, label: Tape rolls to buy}
+  - {id: compound_buckets, formula: board_area * compound_per_area / compound_bucket, unit: bucket,
+     label: Compound buckets needed}
+  - {id: compound_purchase, formula: ceil(compound_buckets * (1 + damage_pct)), unit: bucket,
+     label: Compound buckets to buy}
+
+outputs:
+  - {material: drywall_sheet, label: "Drywall sheets", net: sheets_needed, purchase: sheets_purchase, unit: sheet}
+  - {material: drywall_screws, label: Drywall screws, net: screw_boxes, purchase: screw_boxes_purchase, unit: box}
+  - {material: joint_tape, label: Joint tape, net: tape_rolls, purchase: tape_purchase, unit: roll}
+  - {material: joint_compound, label: Joint compound, net: compound_buckets, purchase: compound_purchase, unit: bucket}

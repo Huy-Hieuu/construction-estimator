@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+{% block title %}Rules and prices - {{ project.filename }}{% endblock %}
+{% block content %}
+<form method="post" action="/p/{{ project.id }}/rules" class="stack">
+  <div class="head">
+    <div>
+      <h1>Rules and prices</h1>
+      <p class="muted">Tune this project's rule parameters and unit prices. The rule files themselves (<code>rules/*.yaml</code>) stay unchanged; formulas are owned there by the trade experts.</p>
+    </div>
+    <div class="actions">
+      <button class="btn quiet" type="submit" formaction="/p/{{ project.id }}/rules/reset">Reset to defaults</button>
+      <button class="btn" type="submit">Save and estimate</button>
+    </div>
+  </div>
+
+  {% if errors %}
+  <div class="notice err" role="alert"><b>Nothing was saved.</b><ul>{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul></div>
+  {% endif %}
+
+  {% for t, rs in rulesets.items() %}
+  <section>
+    <div class="section-title"><h2>{{ rs.title }}</h2><span class="faint">rule set <code>{{ rs.id }} {{ rs.version }}</code></span>
+      <span class="badge warn">{{ rs.status }}</span></div>
+    <p class="muted" style="margin-bottom:12px">{{ rs.description }}</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Parameter</th><th>Value</th><th class="hide-sm">Default</th></tr></thead>
+      <tbody>
+      {% for n, p in rs.parameters.items() %}
+        {% set name = t ~ '.' ~ n %}
+        {% set val = values[name] %}
+        <tr>
+          <td><label for="{{ name }}">{{ p.label or n }}</label><span class="sub mono">{{ n }}</span></td>
+          <td>
+            {% if p.value is sameas true or p.value is sameas false %}
+              <select id="{{ name }}" name="{{ name }}">
+                {% set on = val|string|lower in ['true', 'on', '1'] %}
+                <option value="true"{{ ' selected' if on }}>yes</option>
+                <option value="false"{{ ' selected' if not on }}>no</option>
+              </select>
+            {% elif p.choices %}
+              <select id="{{ name }}" name="{{ name }}">
+                {% for c in p.choices %}<option{{ ' selected' if c == val }}>{{ c }}</option>{% endfor %}
+              </select>
+            {% else %}
+              <input type="text" inputmode="decimal" id="{{ name }}" name="{{ name }}" value="{{ val|plain }}">
+              <span class="faint">{{ p.unit if p.unit and p.unit != '1' else '' }}</span>
+            {% endif %}
+          </td>
+          <td class="hide-sm faint">{{ 'yes' if p.value is sameas true else 'no' if p.value is sameas false else p.value|plain }}
+            {{ p.unit if p.unit and p.unit != '1' else '' }}
+            {% if p.to and p.to != p.unit %}<span class="sub">formulas use {{ 'a fraction' if p.to == '1' else p.to }}</span>{% endif %}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+    <details style="margin-top:12px">
+      <summary class="muted">Show the {{ rs.rules|length + rs['items'].values()|map(attribute='rules')|map('length')|sum }} formulas of this rule set</summary>
+      <div class="table-wrap" style="margin-top:10px"><table>
+        <thead><tr><th>Rule</th><th>Formula</th><th>Unit</th></tr></thead>
+        <tbody>
+        {% for coll, stage in rs['items'].items() %}
+          <tr><td class="group" colspan="3">For each item of <code>{{ coll }}</code>{% if stage.where %} where <span class="formula">{{ stage.where }}</span>{% endif %}</td></tr>
+          {% for r in stage.rules %}<tr><td><code>{{ r.id }}</code></td><td><span class="formula">{{ r.formula }}</span></td><td>{{ r.unit or '' }}</td></tr>{% endfor %}
+        {% endfor %}
+        {% for name, use in rs.plugins.items() %}
+          <tr><td class="group" colspan="3">Plug-in <code>{{ name }}</code> = <code>{{ use.use }}</code> over {{ use.collections|join(', ') }}</td></tr>
+        {% endfor %}
+        <tr><td class="group" colspan="3">Totals (run in dependency order)</td></tr>
+        {% for r in rs.ordered_rules %}<tr><td><code>{{ r.id }}</code></td><td><span class="formula">{{ r.formula }}</span>{% if r.when %} <span class="faint">when</span> <span class="formula">{{ r.when }}</span>{% endif %}</td><td>{{ r.unit or '' }}</td></tr>{% endfor %}
+        </tbody>
+      </table></div>
+    </details>
+  </section>
+  {% endfor %}
+
+  <section>
+    <div class="section-title"><h2>Unit prices</h2><span class="faint">price book <code>{{ book.id }} {{ book.version }}</code>, {{ book.currency }}</span>
+      <span class="badge warn">{{ book.status }}</span></div>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Material</th><th>Price</th><th class="hide-sm">Default</th></tr></thead>
+      <tbody>
+      {% for mat, item in book['items'].items() %}
+        {% set name = 'price.' ~ mat %}
+        <tr><td><label for="{{ name }}">{{ item.label }}</label><span class="sub mono">{{ mat }}</span></td>
+          <td><input type="text" inputmode="decimal" id="{{ name }}" name="{{ name }}" value="{{ values[name]|plain }}"> <span class="faint">{{ book.currency }} / {{ item.unit }}</span></td>
+          <td class="hide-sm faint">{{ item.unit_price|money }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+  </section>
+
+  <div class="actions"><button class="btn" type="submit">Save and estimate</button></div>
+</form>
+{% endblock %}

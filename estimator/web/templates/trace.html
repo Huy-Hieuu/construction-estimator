@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+{% block title %}Calculation - {{ key }}{% endblock %}
+{% block content %}
+{% set e = run.trace[key] %}
+<div class="stack">
+  <div class="head">
+    <div>
+      <p class="faint"><a href="/p/{{ project.id }}/estimate">Cost sheet</a> / {{ run.title }}</p>
+      <h1 style="margin-top:6px">{{ e.label or e.name }}: {{ m.qty(e.value, e.unit) }}</h1>
+      <p class="muted">Rule set <code>{{ run.ruleset }} {{ run.version }}</code>. Open any input to see where it came from, down to parameters and the measured model elements (with their source ids).</p>
+    </div>
+  </div>
+  <div class="trace">{{ m.trace_node(run, key, 0, open=true) }}</div>
+</div>
+{% endblock %}
