@@ -28,7 +28,7 @@
   <div>
     <div class="section-title"><h2>Open projects</h2><span class="faint">kept in memory until the server restarts</span></div>
     <div class="table-wrap"><table>
-      <thead><tr><th>Model</th><th>Rooms</th><th>Walls</th><th>Opened (UTC)</th></tr></thead>
+      <thead><tr><th>Model</th><th class="num">Rooms</th><th class="num">Walls</th><th>Opened (UTC)</th></tr></thead>
       <tbody>
       {% for p in projects %}
         <tr><td><a href="/p/{{ p.id }}/estimate">{{ p.filename }}</a></td><td class="num">{{ p.building.spaces|length }}</td>

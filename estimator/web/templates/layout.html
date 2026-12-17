@@ -29,21 +29,23 @@
       {% set w, h = s.width * k, s.height * k %}
       <figure class="drawing" style="margin:0">
         <h3>{{ s.label.split(' - ')[0] if s.kind == 'wall_faces' else 'Ceiling' }}</h3>
-        <figcaption class="faint" style="font-size:13px">{{ s.width|fmt }} x {{ s.height|fmt }} m, {{ s.pieces|length }} pieces</figcaption>
+        <figcaption class="faint" style="font-size:13px">{{ s.width|dim }} x {{ s.height|dim }} m, {{ s.pieces|length }} pieces{{ ', seen from the room' if s.kind == 'wall_faces' }}</figcaption>
         <svg width="{{ w + 4 }}" height="{{ h + 4 }}" viewBox="-2 -2 {{ w + 4 }} {{ h + 4 }}" role="img" aria-label="Sheet layout of {{ s.label }}">
           {% for p in s.pieces %}
             {% set r = p.rect %}
-            <rect class="piece{{ ' reused' if p.from_offcut }}" x="{{ r.x * k }}" y="{{ (s.height - r.y - r.h) * k }}"
+            {% set x = (s.width - r.x - r.w) if s.mirror else r.x %}
+            <rect class="piece{{ ' reused' if p.from_offcut }}" x="{{ x * k }}" y="{{ (s.height - r.y - r.h) * k }}"
                   width="{{ r.w * k }}" height="{{ r.h * k }}"
                   fill="hsl({{ (p.sheet * 47) % 360 }} 58% 66%)" fill-opacity=".75">
               <title>sheet {{ p.sheet }}{{ ' (offcut)' if p.from_offcut }}: {{ r.w|fmt(3) }} x {{ r.h|fmt(3) }} m{% if p.notch %}, {{ p.notch|fmt }} m² cut out{% endif %}</title>
             </rect>
             {% if r.w * k > 26 and r.h * k > 13 %}
-            <text x="{{ r.x * k + 4 }}" y="{{ (s.height - r.y - r.h) * k + 12 }}">{{ p.sheet }}</text>
+            <text x="{{ x * k + 4 }}" y="{{ (s.height - r.y - r.h) * k + 12 }}">{{ p.sheet }}</text>
             {% endif %}
           {% endfor %}
           {% for o in s.holes %}
-            <rect class="hole" x="{{ o.x * k }}" y="{{ (s.height - o.y - o.h) * k }}" width="{{ o.w * k }}" height="{{ o.h * k }}"/>
+            {% set x = (s.width - o.x - o.w) if s.mirror else o.x %}
+            <rect class="hole" x="{{ x * k }}" y="{{ (s.height - o.y - o.h) * k }}" width="{{ o.w * k }}" height="{{ o.h * k }}"/>
           {% endfor %}
           <rect class="outline" x="0" y="0" width="{{ w }}" height="{{ h }}"/>
         </svg>

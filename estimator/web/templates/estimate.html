@@ -39,22 +39,23 @@
       <span class="badge warn">UNVALIDATED</span>
     </div>
     <div class="table-wrap"><table>
-      <thead><tr><th>Material</th><th class="num">Calculated</th><th class="num">Allowance</th><th class="num">Buy</th>
-        <th class="num">Unit price</th><th class="num">Total</th></tr></thead>
+      <thead><tr><th>Material</th><th class="num">Calculated</th><th class="num hide-sm">Allowance</th><th class="num">Buy</th>
+        <th class="num hide-sm">Unit price</th><th class="num">Total</th></tr></thead>
       <tbody>
       {% for line in sheet.lines %}
         <tr>
-          <td>{{ line.label }}<span class="sub">{{ line.description or '' }}</span>
+          <td>{{ line.label }}<span class="sub hide-sm">{{ line.description or '' }}</span>
             {% if line.problem %}<span class="badge err">{{ line.problem }}</span>{% endif %}</td>
           <td class="num"><a href="/p/{{ project.id }}/trace/{{ t }}?key={{ line.net_key|urlencode }}">{{ line.net|fmt }}</a></td>
-          <td class="num">{{ line.allowance|fmt }}</td>
+          <td class="num hide-sm">{{ line.allowance|fmt }}</td>
           <td class="num"><a href="/p/{{ project.id }}/trace/{{ t }}?key={{ line.purchase_key|urlencode }}"><b>{{ line.purchase|fmt }}</b></a> <span class="faint">{{ line.unit }}</span></td>
-          <td class="num">{% if line.unit_price is not none %}{{ line.unit_price|money }} <span class="faint">/ {{ line.price_unit }}</span>{% else %}-{% endif %}</td>
+          <td class="num hide-sm">{% if line.unit_price is not none %}{{ line.unit_price|money }} <span class="faint">/ {{ line.price_unit }}</span>{% else %}-{% endif %}</td>
           <td class="num">{% if line.total is not none %}{{ line.total|money }}{% else %}-{% endif %}</td>
         </tr>
       {% endfor %}
       </tbody>
-      <tfoot><tr><td colspan="5">Total {{ sheet.title.split(' (')[0]|lower }}</td><td class="num">{{ sheet.currency }} {{ sheet.total|money }}</td></tr></tfoot>
+      <tfoot><tr><td colspan="2">Total {{ sheet.title.split(' (')[0]|lower }}</td><td class="hide-sm"></td><td></td>
+        <td class="hide-sm"></td><td class="num">{{ sheet.currency }} {{ sheet.total|money }}</td></tr></tfoot>
     </table></div>
     {% if t == 'drywall' %}
     <div style="margin-top:16px">{{ m.compare(project, run) }}</div>

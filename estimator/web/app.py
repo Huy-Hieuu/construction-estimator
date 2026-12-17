@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import csv
 import io
+import re
 import tempfile
 import uuid
 from dataclasses import dataclass, field
@@ -15,10 +16,11 @@ from fastapi import FastAPI, HTTPException, Request, UploadFile
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
+from starlette.concurrency import run_in_threadpool
 
 from estimator.adapters import AdapterError, load_model
 from estimator.engine.ruleset import RuleSetError
-from estimator.engine.runner import RunError
+from estimator.engine.runner import RunError, TraceEntry
 from estimator.estimate import SAMPLES_DIR, Estimate, estimate, load_default_pricebook, load_rulesets
 from estimator.model import Building
 
@@ -63,7 +65,34 @@ def fmt(value: Any, digits: int = 2) -> str:
 
 
 templates.env.filters["fmt"] = fmt
+
+_NAME = re.compile(r"'[^']*'|\"[^\"]*\"|[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)?")
+
+
+def with_values(entry: TraceEntry) -> str:
+    """The formula with each input replaced by its value: 'ceil(89 * (1 + 0.03))'."""
+    values: dict[str, Any] = {i.name: i.value for i in entry.inputs}
+    counts: dict[str, int] = {}
+    for i in entry.inputs:  # collection inputs are listed per item as 'coll[label].field'
+        if "[" in i.name:
+            key = i.name.split("[")[0] + "." + i.name.rsplit(".", 1)[1]
+            counts[key] = counts.get(key, 0) + 1
+
+    def sub(m: re.Match) -> str:
+        tok = m.group(0)
+        if tok in counts:
+            return f"[{counts[tok]} values]"
+        if tok in values:
+            v = values[tok]
+            return repr(v) if isinstance(v, str) else fmt(v, 4)
+        return tok
+
+    return _NAME.sub(sub, entry.formula or "")
+
+
+templates.env.filters["with_values"] = with_values
 templates.env.filters["money"] = lambda v: f"{v:,.2f}"
+templates.env.filters["dim"] = lambda v: f"{v:,.2f}"  # lengths and areas: fixed decimals so columns align
 # Form inputs must round-trip through float(): no thousands separators, no trailing '.0'.
 templates.env.filters["plain"] = lambda v: (
     (str(int(v)) if v.is_integer() else repr(v)) if isinstance(v, float) else str(v))
@@ -117,7 +146,8 @@ async def upload(request: Request, file: UploadFile):
             path = Path(tmp) / (name or "upload")
             path.write_bytes(data)
             try:
-                return _add(load_model(path), name)
+                # IFC geometry evaluation is CPU-bound; keep the event loop free for other requests.
+                return _add(await run_in_threadpool(load_model, path), name)
             except AdapterError as e:
                 error = str(e)
     return page(request, "home.html", 400, error=error,

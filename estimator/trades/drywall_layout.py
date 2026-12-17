@@ -150,8 +150,10 @@ def sheet_layout(items: dict[str, list[Item]], params: dict) -> PluginResult:
                                                 "bounding rectangle, so sheets are overestimated"))
             idx = len(surfaces)
             own = surface_pieces(width, height, holes, *cell, surface=idx)
+            # Face x runs along the wall direction; a left face looks mirrored from inside its room.
             surfaces.append({"id": item.id, "label": item.label, "kind": coll, "width": width,
-                             "height": height, "holes": holes, "pieces": own})
+                             "height": height, "holes": holes, "pieces": own,
+                             "mirror": coll == "wall_faces" and s.side == "left"})
             pieces += own
             stock.append(cell)
     packed = pack(pieces, stock, params["min_offcut"], params["reuse_offcuts"])

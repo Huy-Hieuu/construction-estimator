@@ -58,7 +58,9 @@
     <span class="kind">{{ {'param': 'parameter', 'input': 'model input', 'rule': 'rule', 'plugin': 'plug-in'}[e.kind] }}</span></summary>
   <div class="entry-meta">
     {% if e.kind == 'rule' %}<div class="kv"><span>Rule</span><span><code>{{ e.name }}</code> in {{ e.ruleset }} {{ e.version }}</span></div>{% endif %}
-    {% if e.formula %}<div class="kv"><span>Formula</span><span><span class="formula">{{ e.formula }}</span></span></div>{% endif %}
+    {% if e.formula %}<div class="kv"><span>Formula</span><span><span class="formula">{{ e.formula }}</span></span></div>
+      {% if e.kind == 'rule' and e.inputs and not (e.note and 'is false' in e.note) %}<div class="kv"><span>With values</span><span><span class="formula">{{ e|with_values }}</span> = <b>{{ qty(e.value, e.unit) }}</b></span></div>{% endif %}
+    {% endif %}
     {% if e.note %}<div class="kv"><span>Note</span><span>{{ e.note }}</span></div>{% endif %}
     {% if e.item %}<div class="kv"><span>Element</span><span>{{ e.item.label }} <span class="mono faint">{{ e.item.source_ids|join(', ') }}</span></span></div>{% endif %}
     {% if e.inputs %}<div class="kv"><span>Inputs</span><span>

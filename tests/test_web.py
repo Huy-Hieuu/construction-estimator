@@ -34,6 +34,10 @@ def test_sample_project_pages_render(client, pid):
     assert layout.status_code == 200 and layout.text.count("<svg") == 20
     trace = client.get(f"/p/{pid}/trace/drywall", params={"key": "sheets_purchase"})
     assert trace.status_code == 200 and "layout_purchase if sheet_basis" in trace.text
+    board = client.get(f"/p/{pid}/trace/drywall", params={"key": "board_area"}).text
+    assert "sum([16 values]) + sum([4 values])" in board  # 16 interior faces, 4 ceilings
+    basis = client.get(f"/p/{pid}/trace/drywall", params={"key": "sheets_needed"}).text
+    assert "if &#39;layout&#39; == &#39;layout&#39; else" in basis
     assert client.get(f"/p/{pid}/trace/drywall", params={"key": "nope"}).status_code == 404
     assert client.get("/p/unknown/estimate").status_code == 404
 
