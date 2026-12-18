@@ -27,9 +27,13 @@ Open http://127.0.0.1:8000.
    On the home page click *Open the sample*: a one-storey house generated as a real IFC4 file ([samples/house.ifc](samples/house.ifc), source in [estimator/sample_ifc.py](estimator/sample_ifc.py)).
    Or upload your own `.ifc` or normalized `.json`.
 2. **Model tab.**
+   Orbit the actual IFC geometry, pick a wall, door, window or room, and inspect its source GlobalId.
+   Switch to *Paint surfaces* or *Drywall faces* to see the derived takeoff faces, with openings deducted.
+   Toggle ceiling overlays or room volumes separately. Keyboard: focus the viewer, use arrows to orbit and +/- to zoom.
    What was extracted: rooms, walls, doors and windows, and the wall faces and ceilings derived per room, each with its IFC GlobalId.
    Data that could not be used is listed as a note instead of being guessed (the sample has one: its floor slab is not used by any trade yet).
 3. **Cost sheet tab.**
+   Select a material name to highlight the surfaces feeding that line in 3D; quantity links still open the calculation trace.
    One table per trade: calculated quantity, allowance (waste, damage, rounding), purchase quantity, unit price, total.
    Drywall shows the area method and the sheet layout side by side with the difference explained.
 4. **Click any quantity** to drill down through the calculation: rule, formula, the formula with values, rule-set version, parameters (with unit conversion) and per-surface values down to the source elements.
@@ -39,6 +43,17 @@ Open http://127.0.0.1:8000.
 6. **Drywall layout tab.**
    Every wall face and ceiling with its sheets drawn: colour = sheet, dashed = piece cut from a reused offcut, white = door or window cut out.
 7. Download the cost sheet as CSV, or the normalized model as JSON.
+
+Measurements default to **US units** (ft / ft²). The header toggle persists the US/metric preference and converts
+cost-sheet quantities, unit prices and CSV exports together; currency totals do not change. Purchase rounding remains
+in the original package units. Rules are edited in the explicit units shown on the form; formula substitutions retain
+engine units so they can be checked directly.
+
+The home page includes a live sample IFC preview and the Model → Extraction → Trade rules → Cost sheet pipeline.
+`GET /p/{id}/geometry` returns source IFC triangles in world-space metres, derived takeoff faces and per-line source links.
+IFC triangulation is retained in memory when a model is uploaded; no external rendering service or CDN is needed.
+Normalized JSON uploads have no source IFC mesh and show explicitly labelled derived surfaces instead.
+The viewer uses vendored Three.js 0.170.0 (MIT; license under `estimator/web/static/vendor/`).
 
 | Cost sheet | Calculation drill-down | Drywall layout |
 |---|---|---|

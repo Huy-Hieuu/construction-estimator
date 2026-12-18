@@ -106,6 +106,12 @@ def build_house() -> ifcopenshell.file:
         ifcopenshell.api.feature.add_feature(f, feature=opening, element=wall)
         filling = ifcopenshell.api.root.create_entity(f, ifc_class=cls, name=name)
         filling.OverallWidth, filling.OverallHeight = width * 1000, height * 1000
+        # Give the source IFC real door/window bodies so they can be inspected in the viewer.
+        make_rep = (ifcopenshell.api.geometry.add_door_representation if cls == "IfcDoor"
+                    else ifcopenshell.api.geometry.add_window_representation)
+        rep = make_rep(f, context=body, overall_height=height, overall_width=width,
+                       lining_properties={"LiningDepth": t, "LiningOffset": -t / 2})
+        ifcopenshell.api.geometry.assign_representation(f, product=filling, representation=rep)
         ifcopenshell.api.geometry.edit_object_placement(f, product=filling, matrix=matrix)
         ifcopenshell.api.feature.add_filling(f, opening=opening, element=filling)
         ifcopenshell.api.spatial.assign_container(f, products=[filling], relating_structure=storey)

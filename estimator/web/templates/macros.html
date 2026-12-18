@@ -1,11 +1,10 @@
 {% macro issues(list) %}
 {% if list %}
-<div class="notice warn" role="status">
-  <b>{{ list|length }} note{{ 's' if list|length != 1 }} on the model data.</b> Missing or unusable data is reported here and left out, never guessed.
-  <ul>
-  {% for i in list %}<li>{% if i.severity == 'error' %}<span class="badge err">error</span> {% endif %}{{ i.message }}{% if i.element %} <span class="mono faint">{{ i.element }}</span>{% endif %}</li>{% endfor %}
-  </ul>
-</div>
+<details class="model-notes"{% if list|selectattr("severity", "equalto", "error")|list %} open{% endif %}>
+  <summary>{{ list|length }} model data note{{ 's' if list|length != 1 }} <span class="faint">· review extraction coverage</span></summary>
+  <p class="muted">Missing or unusable data is left out of the estimate.</p>
+  <ul>{% for i in list %}<li>{% if i.severity == 'error' %}<span class="badge err">error</span> {% endif %}{{ i.message }}{% if i.element %} <span class="mono faint">{{ i.element }}</span>{% endif %}</li>{% endfor %}</ul>
+</details>
 {% endif %}
 {% endmacro %}
 
@@ -17,8 +16,8 @@
     <div class="section-title"><h3>Area method</h3>{% if basis == 'area' %}<span class="badge">bought</span>{% endif %}</div>
     <div class="big">{{ v.area_purchase|fmt }} <span class="faint" style="font-size:15px">sheets</span></div>
     <ul class="steps">
-      <li>Net board area <b>{{ v.board_area|fmt }} m²</b></li>
-      <li>÷ sheet area <b>{{ v.sheet_area|fmt(3) }} m²</b></li>
+      <li>Net board area <b>{{ display.value(v.board_area, "m2")|fmt }} {{ display.label("m2") }}</b></li>
+      <li>÷ sheet area <b>{{ display.value(v.sheet_area, "m2")|fmt(3) }} {{ display.label("m2") }}</b></li>
       <li>= sheets, no waste <b>{{ v.area_sheets|fmt }}</b></li>
       <li>+ flat cutting waste <b>{{ (v.waste_pct * 100)|fmt(1) }} %</b></li>
       <li>+ damage allowance, then round up<b>{{ (v.damage_pct * 100)|fmt(1) }} %</b></li>
@@ -41,25 +40,26 @@
   {% if diff == 0 %}Both methods buy the same number of sheets.
   {% else %}The layout buys <b>{{ diff|abs|fmt }} {{ 'more' if diff > 0 else 'fewer' }}</b> sheet{{ 's' if diff|abs != 1 }} than the area method.{% endif %}
   The area method assumes a flat {{ (v.waste_pct * 100)|fmt(1) }} % cutting waste; the layout measures this building's real waste of {{ v.layout_waste_pct|fmt(1) }} %:
-  {{ v['layout.notch_waste']|fmt }} m² cut out around doors and windows, {{ v['layout.offcut_waste']|fmt }} m² of offcuts too small to reuse
-  and {{ v['layout.leftover_area']|fmt }} m² of reusable offcuts left over.
+  {{ display.value(v['layout.notch_waste'], "m2")|fmt }} {{ display.label("m2") }} cut out around doors and windows, {{ display.value(v['layout.offcut_waste'], "m2")|fmt }} {{ display.label("m2") }} of offcuts too small to reuse
+  and {{ display.value(v['layout.leftover_area'], "m2")|fmt }} {{ display.label("m2") }} of reusable offcuts left over.
   <a href="/p/{{ project.id }}/layout">See the layout</a>.
 </p>
 {% endmacro %}
 
-{% macro qty(value, unit) %}{{ value|fmt }}{% if unit and unit != '1' %} <span class="faint">{{ unit }}</span>{% endif %}{% endmacro %}
+{% macro qty(value, unit, native=false) %}{{ (value if native else display.value(value, unit))|fmt }}{% if unit and unit != '1' %} <span class="faint">{{ unit if native else display.label(unit) }}</span>{% endif %}{% endmacro %}
 
 {% macro trace_node(run, key, depth, open=false) %}
 {% set e = run.trace[key] %}
+{% set unit = e.unit or ('m2' if e.kind == 'input' and e.name in ['gross_area', 'opening_area', 'area'] else 'm' if e.kind == 'input' and e.name in ['length', 'height', 'width'] else none) %}
 <details class="node"{% if open %} open{% endif %}>
   <summary><span class="entry-name">{{ e.label or e.name }}</span>
     {% if e.item and depth > 0 %}<span class="muted">({{ e.item.label }})</span>{% endif %}
-    = <span class="entry-val">{{ qty(e.value, e.unit) }}</span>
+    = <span class="entry-val">{{ qty(e.value, unit) }}</span>
     <span class="kind">{{ {'param': 'parameter', 'input': 'model input', 'rule': 'rule', 'plugin': 'plug-in'}[e.kind] }}</span></summary>
   <div class="entry-meta">
     {% if e.kind == 'rule' %}<div class="kv"><span>Rule</span><span><code>{{ e.name }}</code> in {{ e.ruleset }} {{ e.version }}</span></div>{% endif %}
     {% if e.formula %}<div class="kv"><span>Formula</span><span><span class="formula">{{ e.formula }}</span></span></div>
-      {% if e.kind == 'rule' and e.inputs and not (e.note and 'is false' in e.note) %}<div class="kv"><span>With values</span><span><span class="formula">{{ e|with_values }}</span> = <b>{{ qty(e.value, e.unit) }}</b></span></div>{% endif %}
+      {% if e.kind == 'rule' and e.inputs and not (e.note and 'is false' in e.note) %}<div class="kv"><span>With values (formula units)</span><span><span class="formula">{{ e|with_values }}</span> = <b>{{ qty(e.value, e.unit, native=true) }}</b></span></div>{% endif %}
     {% endif %}
     {% if e.note %}<div class="kv"><span>Note</span><span>{{ e.note }}</span></div>{% endif %}
     {% if e.item %}<div class="kv"><span>Element</span><span>{{ e.item.label }} <span class="mono faint">{{ e.item.source_ids|join(', ') }}</span></span></div>{% endif %}
