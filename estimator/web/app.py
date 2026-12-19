@@ -9,6 +9,7 @@ import tempfile
 import uuid
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
@@ -23,6 +24,8 @@ from estimator.engine.ruleset import RuleSetError
 from estimator.engine.runner import RunError, TraceEntry
 from estimator.estimate import SAMPLES_DIR, Estimate, estimate, load_default_pricebook, load_rulesets
 from estimator.model import Building
+from estimator.web.display import DisplayUnits
+from estimator.web.viewer import geometry_payload, ifc_meshes
 
 HERE = Path(__file__).parent
 MAX_UPLOAD = 50 * 1024 * 1024
@@ -41,6 +44,7 @@ class Project:
     building: Building
     filename: str
     created: datetime
+    geometry: dict | None = None
     overrides: dict[str, dict[str, Any]] = field(default_factory=dict)
     prices: dict[str, float] = field(default_factory=dict)
 
@@ -99,6 +103,7 @@ templates.env.filters["plain"] = lambda v: (
 
 
 def page(request: Request, name: str, status: int = 200, **ctx: Any) -> HTMLResponse:
+    ctx["display"] = DisplayUnits(request.cookies.get("units", "us"))
     return templates.TemplateResponse(request, name, ctx, status_code=status)
 
 
@@ -116,9 +121,9 @@ def run_or_error(request: Request, p: Project) -> Estimate | HTMLResponse:
         return page(request, "error.html", 400, project=p, message=str(e))
 
 
-def _add(building: Building, filename: str) -> RedirectResponse:
+def _add(building: Building, filename: str, geometry: dict | None = None) -> RedirectResponse:
     pid = uuid.uuid4().hex[:8]
-    PROJECTS[pid] = Project(pid, building, filename, datetime.now(UTC))
+    PROJECTS[pid] = Project(pid, building, filename, datetime.now(UTC), geometry)
     return RedirectResponse(f"/p/{pid}", status_code=303)
 
 
@@ -129,7 +134,7 @@ def home(request: Request):
 
 @app.post("/projects/sample")
 def new_sample():
-    return _add(load_model(SAMPLES_DIR / "house.ifc"), "house.ifc (sample)")
+    return _add(load_model(SAMPLES_DIR / "house.ifc"), "house.ifc (sample)", sample_meshes())
 
 
 @app.post("/projects/upload")
@@ -147,11 +152,46 @@ async def upload(request: Request, file: UploadFile):
             path.write_bytes(data)
             try:
                 # IFC geometry evaluation is CPU-bound; keep the event loop free for other requests.
-                return _add(await run_in_threadpool(load_model, path), name)
+                building = await run_in_threadpool(load_model, path)
+                geometry = await run_in_threadpool(ifc_meshes, path) if path.suffix.lower() == ".ifc" else None
+                return _add(building, name, geometry)
             except AdapterError as e:
                 error = str(e)
     return page(request, "home.html", 400, error=error,
                 projects=sorted(PROJECTS.values(), key=lambda p: p.created, reverse=True))
+
+
+@lru_cache(maxsize=1)
+def sample_meshes():
+    return ifc_meshes(SAMPLES_DIR / "house.ifc")
+
+
+@app.get("/sample/geometry")
+def sample_geometry():
+    return geometry_payload(sample_meshes(), estimate(load_model(SAMPLES_DIR / "house.ifc"), RULESETS, BOOK))
+
+
+@app.get("/p/{pid}/geometry")
+def project_geometry(pid: str):
+    p = project(pid)
+    try:
+        return geometry_payload(p.geometry, p.run())
+    except (RuleSetError, RunError) as e:
+        raise HTTPException(400, str(e)) from None
+
+
+@app.post("/preferences/units")
+async def set_units(request: Request):
+    form = await request.form()
+    units = form.get("units")
+    if units not in {"us", "metric"}:
+        raise HTTPException(400, "choose US or metric units")
+    target = str(form.get("next", "/"))
+    if not target.startswith("/") or target.startswith("//") or "\\" in target:
+        target = "/"
+    response = RedirectResponse(target, status_code=303)
+    response.set_cookie("units", units, max_age=31536000, samesite="lax", httponly=True)
+    return response
 
 
 @app.get("/p/{pid}", response_class=HTMLResponse)
@@ -247,6 +287,7 @@ def estimate_csv(request: Request, pid: str):
     e = run_or_error(request, p)
     if isinstance(e, HTMLResponse):
         return e
+    display = DisplayUnits(request.cookies.get("units", "us"))
     buf = io.StringIO()
     w = csv.writer(buf)
     w.writerow(["trade", "rule set version", "material", "description", "calculated quantity",
@@ -254,8 +295,12 @@ def estimate_csv(request: Request, pid: str):
                 "price unit", "total", "currency", "trace key", "problem"])
     for s in e.sheets.values():
         for line in s.lines:
-            w.writerow([s.trade, s.ruleset_version, line.material, line.description, round(line.net, 4),
-                        round(line.allowance, 4), line.purchase, line.unit, line.unit_price, line.price_unit,
+            w.writerow([s.trade, s.ruleset_version, line.material, line.description,
+                        round(display.value(line.net, line.unit), 4),
+                        round(display.value(line.allowance, line.unit), 4), display.value(line.purchase, line.unit),
+                        display.unit(line.unit),
+                        display.price(line.unit_price, line.price_unit) if line.unit_price is not None else None,
+                        display.unit(line.price_unit),
                         None if line.total is None else round(line.total, 2), s.currency, line.purchase_key,
                         line.problem or ""])
     return Response(buf.getvalue(), media_type="text/csv",

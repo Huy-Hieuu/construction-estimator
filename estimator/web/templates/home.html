@@ -3,20 +3,33 @@
 <div class="stack">
   <div class="head">
     <div>
-      <h1>Construction cost estimator</h1>
-      <p class="muted">Load a building model, run versioned trade rules, and get paint and drywall cost sheets where every number can be traced back to the model.</p>
+      <span class="eyebrow">BUILDING INTELLIGENCE / MATERIAL TAKEOFF</span>
+      <h1>Your model. Every quantity explained.</h1>
+      <p class="muted">Explore your building in 3D, measure the surfaces, and turn paint and drywall rules into a traceable cost sheet.</p>
     </div>
   </div>
 
   {% if error %}<div class="notice err" role="alert"><b>Could not read the model.</b> {{ error }}</div>{% endif %}
 
-  <div class="grid2">
-    <form class="card" method="post" action="/projects/sample">
+  <ol class="pipeline" aria-label="Estimation pipeline">
+    <li><span class="step-number">01</span><div class="step-symbol">⌂</div><h2>Model</h2><p>Load the source IFC building.</p></li>
+    <li><span class="step-number">02</span><div class="step-symbol">▱</div><h2>Extraction</h2><p>Read geometry, rooms and openings.</p></li>
+    <li><span class="step-number">03</span><div class="step-symbol">ƒ</div><h2>Trade rules</h2><p>Apply paint and drywall logic.</p></li>
+    <li><span class="step-number">04</span><div class="step-symbol">≡</div><h2>Cost sheet</h2><p>Trace quantities and material costs.</p></li>
+  </ol>
+  <div class="grid2 home-start">
+    <form class="card sample-card" method="post" action="/projects/sample">
+      <div class="sample-preview model-canvas" data-viewer data-src="/sample/geometry" tabindex="0" aria-label="Interactive 3D preview of the sample IFC house">
+        <p class="viewer-loading" role="status">Reading sample IFC geometry…</p>
+        <div class="viewer-corner"><span class="live-dot"></span> IFC4 · LIVE 3D PREVIEW</div>
+        <div class="viewer-bottom">Drag to orbit · Scroll to zoom</div>
+      </div>
       <h2>Sample house</h2>
       <p class="muted">A synthetic one-storey house generated as a real IFC4 file: four rooms, seven walls, four doors and six windows.</p>
       <p style="margin-top:18px"><button class="btn" type="submit">Open the sample</button></p>
     </form>
     <form class="card" method="post" action="/projects/upload" enctype="multipart/form-data">
+      <span class="eyebrow">START YOUR TAKEOFF</span>
       <h2>Upload a model</h2>
       <p class="muted">IFC (<code>.ifc</code>) or the normalized building JSON (<code>.json</code>).</p>
       <p style="margin-top:14px"><input type="file" name="file" accept=".ifc,.json" required aria-label="Model file"></p>
@@ -31,7 +44,7 @@
       <thead><tr><th>Model</th><th class="num">Rooms</th><th class="num">Walls</th><th>Opened (UTC)</th></tr></thead>
       <tbody>
       {% for p in projects %}
-        <tr><td><a href="/p/{{ p.id }}/estimate">{{ p.filename }}</a></td><td class="num">{{ p.building.spaces|length }}</td>
+        <tr><td><a href="/p/{{ p.id }}">{{ p.filename }}</a></td><td class="num">{{ p.building.spaces|length }}</td>
           <td class="num">{{ p.building.walls|length }}</td><td>{{ p.created.strftime('%Y-%m-%d %H:%M') }}</td></tr>
       {% endfor %}
       </tbody>
@@ -39,6 +52,7 @@
   </div>
   {% endif %}
 
-  <div class="notice warn"><b>Demo rules and prices.</b> Every rule parameter and unit price shipped with this app is a synthetic placeholder, marked UNVALIDATED. They show how the engine works; they are not construction standards or supplier quotes.</div>
+  <div class="notice demo-note"><b>Demo rules and prices.</b> Every rule parameter and unit price shipped with this app is a synthetic placeholder, marked UNVALIDATED. They show how the engine works; they are not construction standards or supplier quotes.</div>
 </div>
+<script type="module" src="/static/viewer.js"></script>
 {% endblock %}

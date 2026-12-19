@@ -1,0 +1,27 @@
+<section class="viewer-panel" aria-label="Interactive building model">
+  <div class="viewer-toolbar">
+    <div><span class="eyebrow">MODEL EXPLORER</span><h2>From building to takeoff</h2></div>
+    <div class="viewer-modes" aria-label="View mode">
+      <button type="button" data-mode="model" aria-pressed="true">Model</button>
+      <button type="button" data-mode="paint" aria-pressed="false">Paint surfaces</button>
+      <button type="button" data-mode="drywall" aria-pressed="false">Drywall faces</button>
+    </div>
+  </div>
+  <div class="viewer-body">
+    <div class="model-canvas" data-viewer data-src="{{ geometry_url }}" tabindex="0" aria-label="3D building. Drag to orbit, scroll to zoom. Use arrow keys to orbit, plus or minus to zoom.">
+      <p class="viewer-loading" role="status">Reading source geometry…</p>
+      <div class="viewer-corner"><span class="live-dot"></span> <span data-geometry-label>Source IFC geometry</span></div>
+      <div class="viewer-bottom">Drag to orbit · Scroll to zoom · Right drag to pan</div>
+    </div>
+    <aside class="viewer-inspector">
+      <div class="section-title"><h3>Inspect the model</h3><button type="button" class="text-button" data-reset>Reset view</button></div>
+      <label class="viewer-field">Select an element<select name="source-element" data-element aria-label="Select source element"><option value="">Choose a room, wall or opening</option></select></label>
+      <label class="viewer-check"><input type="checkbox" name="show-rooms" data-rooms> Show room volumes</label>
+      <label class="viewer-check"><input type="checkbox" name="show-ceilings" data-ceilings> Show ceiling overlays</label>
+      <div class="selection-info" data-selection aria-live="polite">Click a wall, door, window or room to inspect its source ID.</div>
+      <p class="faint viewer-note">Coloured overlays are the derived surfaces measured by the selected trade. Doors and windows are deducted. Ceilings are derived from room footprints.</p>
+      <p class="faint viewer-note" data-geometry-notes></p>
+    </aside>
+  </div>
+</section>
+<script type="module" src="/static/viewer.js"></script>
